@@ -101,22 +101,41 @@ async function api(path){
   return cache[path] = await r.json();
 }
 const img = (base, q='high', ext='webp') => !base ? '' : /\.(jpe?g|png|webp|gif)(\?|$)/i.test(base) ? base : `${base}/${q}.${ext}`;
-// backup images: when TCGdex's image server is down, the same card from pokemontcg.io (sv08 → sv8, sv03.5 → sv3pt5, card 001 → 1)
+// backup images (TCGdex's image server goes down, and brand-new sets have no pictures there):
+//  cards → pokemontcg.io, then Limitless; set logos → the official pokemon.com logo, then PokeDATA, then pokemontcg.io
 const ptcgSet = id => String(id).replace(/\.5$/, 'pt5').replace(/^([a-z]+)0+(\d)/i, '$1$2');
-const imgAlt = (base, q='high') => {
-  const m = /assets\.tcgdex\.net\/[a-z-]+\/[^/]+\/([^/]+)\/([^/]+)$/.exec(base || ''); if(!m) return '';
-  const set = ptcgSet(m[1]);
-  return m[2] === 'logo' ? `https://images.pokemontcg.io/${set}/logo.png` : `https://images.pokemontcg.io/${set}/${m[2].replace(/^0+(?=\d)/, '')}${q === 'high' ? '_hires' : ''}.png`;
+// TCGdex set id → Limitless set code (English sets) / pocket sets keep their own id
+const LTC = { me06:'DLR', '30th':'30C', me05:'PBL', me04:'CRI', me03:'POR', 'me02.5':'ASC', me02:'PFL', me01:'MEG', mee:'MEE', mep:'MEP',
+  'sv10.5b':'BLK', 'sv10.5w':'WHT', sv10:'DRI', sv09:'JTG', 'sv08.5':'PRE', sv08:'SSP', 'sv07':'SCR', 'sv06.5':'SFA', sv06:'TWM', 'sv05':'TEF', 'sv04.5':'PAF',
+  sv04:'PAR', 'sv03.5':'MEW', sv03:'OBF', sv02:'PAL', sv01:'SVI', svp:'SVP' };
+const POCKET = /^(A|B)\d+[a-z]?$|^P-[AB]$/;
+// PokeDATA set images for sets the official site has no logo file for
+const PDATA = { me06:3954, '30th':3921, '30th-c':3922, mep:575, 'sv10.5b':570, 'sv10.5w':571, me05:3859, me04:3850, me03:3665, 'me02.5':3591, me02:3589, me01:574, sv10:567, sv09:562 };
+const imgAlts = (base, q='high') => {
+  const m = /assets\.tcgdex\.net\/[a-z-]+\/[^/]+\/([^/]+)\/([^/]+)$/.exec(base || ''); if(!m) return [];
+  const set = m[1], loc = m[2];
+  if(loc === 'logo'){
+    const off = set === '30th' ? 'thirty' : set.replace('.', 'pt');
+    return [ POCKET.test(set) ? `https://s3.limitlesstcg.com/pocket/sets/${set}.webp` : `https://d1i787aglh9bmb.cloudfront.net/assets/img/global/logos/en-us/${off}.png`,
+      PDATA[set] ? `https://pokemonsetimages.pokedata.io/Sets/Set_Images/${PDATA[set]}.webp` : '',
+      `https://images.pokemontcg.io/${ptcgSet(set)}/logo.png` ].filter(Boolean);
+  }
+  const n = loc.replace(/^0+(?=\d)/, ''), n3 = /^\d+$/.test(n) ? n.padStart(3, '0') : loc;
+  if(POCKET.test(set)) return [`https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/pocket/${set}/${set}_${n3}_EN_SM.webp`];
+  return [ LTC[set] ? '' : `https://images.pokemontcg.io/${ptcgSet(set)}/${n}${q === 'high' ? '_hires' : ''}.png`,
+    LTC[set] ? `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/${LTC[set]}/${LTC[set]}_${n3}_R_EN_${q === 'high' ? 'LG' : 'SM'}.png` : '',
+    LTC[set] ? '' : '' ].filter(Boolean);
 };
-// <img onerror="imgErr(this, base, q)">: tries .png, then the backup, then gives up (or runs the element's data-fail code)
+// a card with no picture on TCGdex still gets an address the backups understand ("me06-001" → set me06, card 001)
+const cardBase = c => c.image || (c.id && !String(c.id).startsWith('op:') && /-/.test(c.id) ? `https://assets.tcgdex.net/en/x/${c.set?.id || c.id.split('-').slice(0, -1).join('-')}/${c.localId || c.id.split('-').pop()}` : '');
+// <img onerror="imgErr(this, base, q)">: tries .png, then each backup, then gives up (or runs the element's data-fail code)
 window.imgErr = function(el, base, q){
+  const chain = [q === 'logo' ? '' : img(base, q, 'png'), ...imgAlts(base, q === 'logo' ? 'logo' : q)].filter(Boolean);
   const st = +(el.dataset.st || 0); el.dataset.st = st + 1;
-  const next = [q === 'logo' ? '' : img(base, q, 'png'), imgAlt(base, q === 'logo' ? 'high' : q)].slice(st).find(Boolean);
+  const next = chain[st];
   if(next){
-    const isAlt = next === imgAlt(base, q === 'logo' ? 'high' : q);
-    el.dataset.st = isAlt ? 9 : st + 1;
     // pokemontcg.io answers missing cards with a 640px-wide card back: treat that as "no image"
-    if(isAlt) el.onload = () => { if(el.naturalWidth === 640){ el.onload = null; imgErr(el, base, q); } };
+    el.onload = /pokemontcg\.io/.test(next) ? () => { if(el.naturalWidth === 640 && el.naturalHeight > el.naturalWidth){ el.onload = null; imgErr(el, base, q); } } : null;
     el.src = next; return;
   }
   el.onerror = null;
@@ -125,8 +144,8 @@ window.imgErr = function(el, base, q){
   else el.style.visibility = 'hidden';
 };
 // preload with the backups too
-const preloadCard = (base, q='high') => new Promise(r => { const urls = [img(base, q), img(base, q, 'png'), imgAlt(base, q)].filter(Boolean); let i = 0; const pre = new Image();
-  pre.onload = () => { if(i === 2 && pre.naturalWidth === 640) r(''); else r(pre.src); }; pre.onerror = () => { i++; if(i < urls.length) pre.src = urls[i]; else r(''); }; pre.src = urls[0]; setTimeout(() => r(''), 3500); });
+const preloadCard = (base, q='high') => new Promise(r => { const urls = [img(base, q), img(base, q, 'png'), ...imgAlts(base, q)].filter(Boolean); let i = 0; const pre = new Image();
+  pre.onload = () => { if(/pokemontcg\.io/.test(pre.src) && pre.naturalWidth === 640 && pre.naturalHeight > 640){ i++; if(i < urls.length) pre.src = urls[i]; else r(''); } else r(pre.src); }; pre.onerror = () => { i++; if(i < urls.length) pre.src = urls[i]; else r(''); }; pre.src = urls[0]; setTimeout(() => r(''), 3500); });
 
 /* ---------- One Piece (OPTCG API — free, no key, TCGplayer prices) ---------- */
 const OP_API = 'https://optcgapi.com/api';
@@ -316,10 +335,10 @@ if(IS_OVERLAY){
     const v = buildView(card, s);
     const varLabel = s.source==='cardmarket' ? (s.cmHolo?'Holo':'') : varName(s.variant);
     // preload the card image BEFORE touching the screen, so nothing pops in half-loaded
-    card._src = await preloadCard(card.image) || '';
+    card._src = await preloadCard(cardBase(card)) || '';
     if(token !== renderToken) return;
     const html = `
-      <div class="ov-card"><img src="${esc(card._src || img(card.image))}" onerror="imgErr(this,'${esc(card.image)}','high')"><div class="shine"></div></div>
+      <div class="ov-card"><img src="${esc(card._src || img(cardBase(card)))}" onerror="imgErr(this,'${esc(cardBase(card))}','high')"><div class="shine"></div></div>
       <div class="ov-slot"><div class="ov-panel">
         <div class="ov-price"><span class="lab">${esc(st.rawLabel)}</span><span class="val" data-n="${v.raw??''}" data-c="${v.cur}">${fmt(v.raw,v.cur)}</span></div>
         ${state.psa10!=null?`<div class="ov-price"><span class="lab">${esc(st.psaLabel)}</span><span class="val" data-n="${state.psa10??''}" data-c="USD">${fmt(state.psa10,'USD')}</span></div>`:''}
