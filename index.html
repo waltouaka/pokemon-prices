@@ -283,6 +283,26 @@ async function api(path){
   return cache[path] = await r.json();
 }
 const img = (base, q='high', ext='webp') => !base ? '' : /\.(jpe?g|png|webp|gif)(\?|$)/i.test(base) ? base : `${base}/${q}.${ext}`;
+// backup images: when TCGdex's image server is down, the same card from pokemontcg.io (sv08 → sv8, sv03.5 → sv3pt5, card 001 → 1)
+const ptcgSet = id => String(id).replace(/\.5$/, 'pt5').replace(/^([a-z]+)0+(\d)/i, '$1$2');
+const imgAlt = (base, q='high') => {
+  const m = /assets\.tcgdex\.net\/[a-z-]+\/[^/]+\/([^/]+)\/([^/]+)$/.exec(base || ''); if(!m) return '';
+  const set = ptcgSet(m[1]);
+  return m[2] === 'logo' ? `https://images.pokemontcg.io/${set}/logo.png` : `https://images.pokemontcg.io/${set}/${m[2].replace(/^0+(?=\d)/, '')}${q === 'high' ? '_hires' : ''}.png`;
+};
+// <img onerror="imgErr(this, base, q)">: tries .png, then the backup, then gives up (or runs the element's data-fail code)
+window.imgErr = function(el, base, q){
+  const st = +(el.dataset.st || 0); el.dataset.st = st + 1;
+  const next = [q === 'logo' ? '' : img(base, q, 'png'), imgAlt(base, q === 'logo' ? 'high' : q)].slice(st).find(Boolean);
+  if(next){ el.dataset.st = next === imgAlt(base, q === 'logo' ? 'high' : q) ? 9 : st + 1; el.src = next; return; }
+  el.onerror = null;
+  if(el.dataset.fail === 'noimg') el.outerHTML = `<div class=noimg>${esc(el.dataset.code || '')}</div>`;
+  else if(el.dataset.fail === 'remove') el.remove();
+  else el.style.visibility = 'hidden';
+};
+// preload with the backups too
+const preloadCard = (base, q='high') => new Promise(r => { const urls = [img(base, q), img(base, q, 'png'), imgAlt(base, q)].filter(Boolean); let i = 0; const pre = new Image();
+  pre.onload = () => r(pre.src); pre.onerror = () => { i++; if(i < urls.length) pre.src = urls[i]; else r(''); }; pre.src = urls[0]; setTimeout(() => r(''), 3500); });
 
 /* ---------- One Piece (OPTCG API — free, no key, TCGplayer prices) ---------- */
 const OP_API = 'https://optcgapi.com/api';
@@ -471,8 +491,11 @@ if(IS_OVERLAY){
     const s = state.settings || {};
     const v = buildView(card, s);
     const varLabel = s.source==='cardmarket' ? (s.cmHolo?'Holo':'') : varName(s.variant);
+    // preload the card image BEFORE touching the screen, so nothing pops in half-loaded
+    card._src = await preloadCard(card.image) || '';
+    if(token !== renderToken) return;
     const html = `
-      <div class="ov-card"><img src="${esc(img(card.image))}" onerror="this.src='${esc(img(card.image,'high','png'))}'"><div class="shine"></div></div>
+      <div class="ov-card"><img src="${esc(card._src || img(card.image))}" onerror="imgErr(this,'${esc(card.image)}','high')"><div class="shine"></div></div>
       <div class="ov-slot"><div class="ov-panel">
         <div class="ov-price"><span class="lab">${esc(st.rawLabel)}</span><span class="val" data-n="${v.raw??''}" data-c="${v.cur}">${fmt(v.raw,v.cur)}</span></div>
         ${state.psa10!=null?`<div class="ov-price"><span class="lab">${esc(st.psaLabel)}</span><span class="val" data-n="${state.psa10??''}" data-c="USD">${fmt(state.psa10,'USD')}</span></div>`:''}
@@ -480,8 +503,6 @@ if(IS_OVERLAY){
     const pos = ovClass(st);
     const sig = [state.cardId, state.psa10, v.raw, v.cur].join('|');
     if(st.font==='poke'||st.font==='pokeall'){ try{ await Promise.race([document.fonts.load("30px 'Pokemon Solid'"), new Promise(r=>setTimeout(r,1500))]); }catch(_){} }
-    // preload the card image BEFORE touching the screen, so nothing pops in half-loaded
-    await new Promise(r=>{ const pre=new Image(); pre.onload=pre.onerror=r; pre.src=img(card.image); setTimeout(r,3000); });
     if(token !== renderToken) return;
     if(ov.classList.contains('show')){
       ov.classList.remove('show');
@@ -710,7 +731,7 @@ else {
     const draw = f => {
       const list = allSets.filter(s=>!f || s.name.toLowerCase().includes(f) || s.code.toLowerCase().includes(f) || (s.kind||'').toLowerCase().includes(f));
       $('#sets').innerHTML = list.map(s=>`<div class="set ${s.logo?'':'textset'}" data-id="${esc(s.id)}">
-          ${s.logo?`<img loading="lazy" src="${esc(s.logo)}.webp" onerror="this.outerHTML='<div class=noimg>${esc(s.code)}</div>'">`
+          ${s.logo?`<img loading="lazy" src="${esc(s.logo)}.webp" data-fail="noimg" data-code="${esc(s.code)}" onerror="imgErr(this,'${esc(s.logo)}','logo')">`
             : s.pack?`<div class="packwrap"><img class="pack" crossorigin="anonymous" src="${esc(s.pack)}" onerror="this.parentElement.outerHTML='<div class=code>${esc(s.code)}</div>'"><span class="pcode">${esc(s.code)}</span></div>`
             :`<div class="code">${esc(s.code)}</div>`}
           <div class="n">${esc(s.name)}</div><div class="c">${s.kind?esc(s.kind):(s.count??'?')+' cards'}</div></div>`).join('') || '<div class="status">No sets match.</div>';
@@ -790,7 +811,7 @@ else {
         $('#crumb').innerHTML = `${pk?`<img class="crumbpack" crossorigin="anonymous" src="${esc(pk)}" onerror="this.remove()">`:''}<div class="setcode">${esc(code)}</div><div><b>${esc(meta.name)}</b><div class="muted">${esc(meta.kind)} · ${cards.length} cards</div></div>`;
       } else {
         set = await api('/sets/'+encodeURIComponent(id));
-        $('#crumb').innerHTML = `${set.logo?`<img src="${esc(set.logo)}.webp" onerror="this.remove()">`:''}<div><b>${esc(set.name)}</b><div class="muted">${esc(set.serie?.name||'')} ${set.releaseDate?'· '+esc(set.releaseDate):''}</div></div>`;
+        $('#crumb').innerHTML = `${set.logo?`<img src="${esc(set.logo)}.webp" data-fail="remove" onerror="imgErr(this,'${esc(set.logo)}','logo')">`:''}<div><b>${esc(set.name)}</b><div class="muted">${esc(set.serie?.name||'')} ${set.releaseDate?'· '+esc(set.releaseDate):''}</div></div>`;
         cards = set.cards||[];
       }
     }catch(e){ $('#res').innerHTML=`<div class="status">Couldn't load set (${esc(e.message)})</div>`; return; }
@@ -828,7 +849,7 @@ else {
       const d = details && details[c.id];
       const price = d ? bestPrice(d) : null;
       return `<div class="cardt ${current?.id===c.id?'sel':''}" data-id="${esc(c.id)}">
-      ${c.image?`<img loading="lazy" src="${esc(img(c.image,'low'))}" onerror="this.src='${esc(img(c.image,'low','png'))}'">`:`<div class="ph">${esc(c.name)}<br>(no image)</div>`}
+      ${c.image?`<img loading="lazy" src="${esc(img(c.image,'low'))}" onerror="imgErr(this,'${esc(c.image)}','low')">`:`<div class="ph">${esc(c.name)}<br>(no image)</div>`}
       ${d ? `<div class="pp">${price!=null?fmt(price, d.pricing?.tcgplayer?'USD':'EUR'):'—'}</div>`:''}
       <div class="lbl">#${esc(c.localId)} ${esc(c.cleanName||c.name)}${withSet?` <span class="muted">· ${esc(c.game==='op'?(c.set?.id||''):c.id.split('-').slice(0,-1).join('-'))}</span>`:''}</div>
       ${d?.rarity ? `<div class="rr">${esc(d.rarity)}</div>`:''}</div>`;
@@ -858,7 +879,7 @@ else {
     const psa = psaMap[c.id];
     const lookQ = ((c.cleanName||c.name)+' '+(c.set?.name||'')+' '+(isOP?c.localId:c.localId)).trim();
     $('#prev').innerHTML = `
-      <div class="pv-img"><img src="${esc(img(c.image))}" onerror="this.src='${esc(img(c.image,'high','png'))}'"></div>
+      <div class="pv-img"><img src="${esc(img(c.image))}" onerror="imgErr(this,'${esc(c.image)}','high')"></div>
       <div class="pv-head">
         <div class="pv-set">${esc(c.set?.name||'')} · #${esc(c.localId)}</div>
         <h2>${esc(c.cleanName||c.name)}</h2>
