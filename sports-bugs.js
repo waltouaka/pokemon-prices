@@ -4,7 +4,7 @@ window.SBBugs = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   // "1ST & 10" → 1<small>ST</small> & 10 (letters right after a number get small caps, like on TV)
   const sc = t => esc(t).replace(/(\d)(ST|ND|RD|TH)\b/gi, (m, d, s) => `${d}<small>${s.toUpperCase()}</small>`);
-  const fx = t => t.fx ? `<div class="fx">${esc(t.fx).replace('BONUS', '<b class="bonus">BONUS</b>')}</div>` : '';
+  const fx = t => (t.fx || t.ppTxt) ? `<div class="fx">${t.ppTxt ? `<b class="ppc">${esc(t.ppTxt)}</b>` : ''}${esc(t.fx).replace('BONUS', '<b class="bonus">BONUS</b>')}</div>` : '';
   const tos = (n, max = 3, cls = 'to') => n == null ? '' : `<div class="${cls}">${Array.from({ length: max }, (_, i) => `<b class="${i < n ? 'on' : ''}"></b>`).join('')}</div>`;
   const img = (src, cls = 'lg') => `<img class="${cls}" src="${esc(src)}" alt="" onerror="this.style.visibility='hidden'">`;
   const tm = (t, side, inner) => `<div class="tm ${side}${t.ball ? ' hb' : ''}" style="--c:${t.color};--ink:${t.ink};--c2:${t.color2}">${inner}</div>`;
@@ -47,8 +47,8 @@ window.SBBugs = (() => {
         ${tm(v.h, 'h', `${img(v.h.logo)}<span class="ab">${esc(v.h.abbr)}</span>${sco(v.h, 'h')}`)}
         <div class="ckb"><span class="pd">${sc(v.period)}</span>${v.clock ? `<span class="ck">${esc(v.clock)}</span>` : ''}</div>
       </div>
-      <div class="strip${v.dd || v.a.fx || v.h.fx || v.a.to != null ? '' : ' off'}">
-        <span class="sa">${tos(v.a.to, v.a.toMax)}${esc(v.a.fx)}</span><span class="sh">${tos(v.h.to, v.h.toMax)}${esc(v.h.fx)}</span><span class="sd">${sc(v.dd)}</span>
+      <div class="strip${v.dd || v.a.fx || v.h.fx || v.a.ppTxt || v.h.ppTxt || v.a.to != null ? '' : ' off'}">
+        <span class="sa">${tos(v.a.to, v.a.toMax)}${fx(v.a)}</span><span class="sh">${tos(v.h.to, v.h.toMax)}${fx(v.h)}</span><span class="sd">${sc(v.dd)}</span>
       </div>
     </div>`,
 
@@ -60,9 +60,9 @@ window.SBBugs = (() => {
         ${tm(v.h, 'h', `${sco(v.h, 'h')}<div class="nm"><b>${esc(v.h.abbr)}</b><i>${esc(v.h.rec)}</i></div>${img(v.h.logo)}`)}
       </div>
       <div class="tabs">
-        <span class="ta" style="--c:${v.a.color};--ink:${v.a.ink}">${tos(v.a.to, v.a.toMax)}${fx(v.a)}</span>
+        <span class="ta${v.a.ppTxt ? ' pp' : ''}" style="--c:${v.a.color};--ink:${v.a.ink}">${tos(v.a.to, v.a.toMax)}${fx(v.a)}</span>
         <span class="td">${sc(v.dd)}</span>
-        <span class="th" style="--c:${v.h.color};--ink:${v.h.ink}">${tos(v.h.to, v.h.toMax)}${fx(v.h)}</span>
+        <span class="th${v.h.ppTxt ? ' pp' : ''}" style="--c:${v.h.color};--ink:${v.h.ink}">${tos(v.h.to, v.h.toMax)}${fx(v.h)}</span>
       </div>
     </div>`,
   };

@@ -712,7 +712,9 @@
   // Flip-clock style transition: slides the old value up and out while
   // the new one slides in from below. No-op if the value didn't change.
   var flipTimer = null;
+  var clockText = "";
   function setClockDisplay(text) {
+    clockText = text || "";
     var cur = $("timeCur"), next = $("timeNext"), track = $("timeTrack");
     $("time").classList.toggle("none", !text);
     $("sb").classList.toggle("sb--noclock", !text);   // no clock (pre-game, final): let the label center itself
@@ -962,6 +964,8 @@
     var plays = d.plays || [], out = {};
     var perLen = function (n) { return n <= 3 ? 1200 : 300; };
     var elapsedAt = function (per, clockSecs) { var t = 0; for (var i = 1; i < per; i++) t += perLen(i); return t + perLen(per) - (clockSecs || 0); };
+    // ESPN's NHL play-by-play clock counts UP (time elapsed in the period); the game clock counts down
+    var playAt = function (per, upSecs) { var t = 0; for (var i = 1; i < per; i++) t += perLen(i); return t + (upSecs || 0); };
     var ids = [String(g.away.id), String(g.home.id)];
     var pens = [];
     plays.forEach(function (p) {
@@ -970,7 +974,7 @@
       if (!mins || ids.indexOf(tid) < 0) return;
       if (/misconduct|game/i.test(ty.penaltyType || "") || mins >= 10) return;   // misconducts don't change the manpower
       var per = p.period && (p.period.number || p.period);
-      pens.push({ team: tid, t: elapsedAt(per, secsOf(p.clock && p.clock.displayValue)), len: mins * 60, minor: mins <= 4, done: false });
+      pens.push({ team: tid, t: playAt(per, secsOf(p.clock && p.clock.displayValue)), len: mins * 60, minor: mins <= 4, done: false });
     });
     // matching penalties at the same moment cancel out (fighting majors, coincidental minors)
     pens.forEach(function (a) { if (a.done) return; var b = pens.filter(function (x) { return !x.done && x !== a && x.team !== a.team && x.t === a.t && x.len === a.len; })[0]; if (b) { a.done = b.done = true; } });
@@ -979,7 +983,7 @@
     // a power-play goal ends the oldest minor of the short-handed team
     plays.forEach(function (p) {
       if (!p.scoringPlay || !p.team) return;
-      var per = p.period && (p.period.number || p.period), tg = elapsedAt(per, secsOf(p.clock && p.clock.displayValue));
+      var per = p.period && (p.period.number || p.period), tg = playAt(per, secsOf(p.clock && p.clock.displayValue));
       var scorer = String(p.team.id);
       var act = function (team) { return pens.filter(function (x) { return x.team === team && x.t <= tg && x.end > tg; }); };
       var opp = ids[0] === scorer ? ids[1] : ids[0];
@@ -1014,14 +1018,22 @@
     if (g.period > 3 && skA === skH) return null;
     return { team: ppTeam, left: Math.max(0, left), str: pa.length > ph.length ? skH + " ON " + skA : skA + " ON " + skH };
   }
+  // like the NHL broadcasts: a "PP 1:42" tag on the team with the advantage ("5ON3 1:42" for two men up)
+  function ppShort(pp) { return pp ? (pp.str === "5 ON 3" || pp.str === "4 ON 3" && false ? "5ON3 " : pp.str === "4 ON 4" ? "" : "PP ") + Math.floor(pp.left / 60) + ":" + ("0" + (pp.left % 60)).slice(-2) : ""; }
   function ppText(pp) { return pp ? pp.team.abbr + " " + (pp.str === "5 ON 4" || pp.str === "4 ON 3" ? "POWER PLAY" : pp.str) + " " + Math.floor(pp.left / 60) + ":" + ("0" + (pp.left % 60)).slice(-2) : ""; }
   function drawBB(data, g) {
     [["away", g.away], ["home", g.home]].forEach(function (x) {
       var el = $(x[0] + "Fouls"); if (!el) return;
       var d = data && data[x[1].id];
-      if (sport() === "hockey") { var pp = powerPlay(g), ddEl = $("downDistance"); if (ddEl) ddEl.textContent = ppText(pp); var sbE = $("sb"); if (sbE) sbE.classList.toggle("sb--pp", !!pp); }
+      var pp = sport() === "hockey" ? powerPlay(g) : null;
+      if (sport() === "hockey") { var ddEl = $("downDistance"); if (ddEl) ddEl.textContent = ""; }
       if (!d) { el.innerHTML = ""; if (sport() === "basketball" || sport() === "ncaab") timeouts($(x[0] + "Tos"), null); return; }
-      if (sport() === "hockey") { el.innerHTML = d.sog != null ? 'SOG <b>' + d.sog + "</b>" : ""; return; }
+      if (sport() === "hockey") {
+        var mine = pp && String(pp.team.id) === String(x[1].id);
+        el.innerHTML = mine ? '<b class="ppc">' + ppShort(pp) + "</b>" : (d.sog != null ? 'SOG <b>' + d.sog + "</b>" : "");
+        el.closest(".side").classList.toggle("on-pp", !!mine);
+        return;
+      }
       if (d.to !== null) timeouts($(x[0] + "Tos"), d.to, 7);
       el.innerHTML = 'FOULS <b>' + d.fouls + "</b>" + (d.bonus ? ' <b class="bonus">BONUS</b>' : "");
     });
@@ -1047,13 +1059,14 @@
         to: foot && s && truthy(cfg.showTimeouts) ? (k === "a" ? s.awayTos : s.homeTos) : null,
         toMax: 3,
         // basketball: "TOL 6 · FOULS 3" (or BONUS), short like the NBA broadcasts
-        fx: !(bbd && bbd[t.id]) ? "" : hk ? (bbd[t.id].sog != null ? "SOG " + bbd[t.id].sog : "")
+        ppTxt: pp && String(pp.team.id) === String(t.id) ? ppShort(pp) : "",
+        fx: !(bbd && bbd[t.id]) ? "" : hk ? (pp && String(pp.team.id) === String(t.id) ? "" : bbd[t.id].sog != null ? "SOG " + bbd[t.id].sog : "")
           : [truthy(cfg.showTimeouts) && bbd[t.id].to != null ? "TOL " + bbd[t.id].to : "", "FOULS " + bbd[t.id].fouls, bbd[t.id].bonus ? "BONUS" : ""].filter(Boolean).join(" · "),
         pp: !!(pp && String(pp.team.id) === String(t.id)),
         ball: foot && g.state === "in" && !!(s && s.possessionId) && String(s.possessionId) === String(t.id) };
     };
-    var clock = $("time").classList.contains("none") ? "" : ($("timeCur").textContent || "");
-    var dd = foot && g.state === "in" && s && s.dd ? String(s.dd).split(/\s+at\s+/i)[0] : (pp ? ppText(pp) : "");
+    var clock = clockText;
+    var dd = foot && g.state === "in" && s && s.dd ? String(s.dd).split(/\s+at\s+/i)[0] : "";
     var lk = leaguePath().split("/")[1] || "nfl";
     SBBugs.render(wrap, cfg.skin, {
       a: team(g.away, "a"), h: team(g.home, "h"), period: $("period").textContent || "", clock: clock, dd: dd, status: "",

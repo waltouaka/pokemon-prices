@@ -260,3 +260,9 @@
 .b-sn .strip .sd:empty{display:block}
 .b-arena .tabs .td{display:block;text-align:center;line-height:22px}
 .b-sn .strip .sd small,.b-arena .td small{font-size:.75em;margin-right:.15em}
+
+/* NHL power play tag: yellow "PP 1:42" on the team with the advantage, same footprint as the SOG/fouls line */
+.bug .ppc{display:inline-block;background:#ffd23f;color:#111;font-weight:900;padding:1px 6px;border-radius:2px;letter-spacing:.04em;line-height:1.2;font-variant-numeric:tabular-nums}
+.b-arena .ta.pp,.b-arena .th.pp{background:#ffd23f}
+.b-arena .ta.pp .ppc,.b-arena .th.pp .ppc{background:transparent;padding:0}
+.b-sn .fx{margin:0}

@@ -915,3 +915,6 @@ body.preview #sb{cursor:grab}
 .sb[data-sport="hockey"] .dd{color:#ffd23f;font-weight:900;letter-spacing:.04em}
 .sb .fouls .bonus{color:#ffd23f;margin-left:4px}
 .sb[data-sport="hockey"] .fouls{font-size:11px;letter-spacing:.04em;margin-left:6px}
+
+.sb .ppc{display:inline-block;background:#ffd23f;color:#111;font-weight:900;padding:0 5px;border-radius:2px;font-size:11px;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.sb[data-sport="hockey"] .side.on-pp .rec{display:none}
