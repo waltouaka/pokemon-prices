@@ -493,7 +493,8 @@
     var h = pickAccent(g.home.color, g.home.alt);
     if (colorDist(a, h) < 80) {   // both teams ended up nearly the same color
       var alt = (g.home.alt && g.home.alt !== g.home.color) ? g.home.alt : "";
-      h = (alt && colorDist(a, alt) >= 80) ? alt : shade(h, lum(h) > 0.2 ? -0.35 : 0.4);
+      // a black second color would vanish on the dark scoreboards: darken/lighten the main color instead
+      h = (alt && lum(alt) >= 0.02 && colorDist(a, alt) >= 80) ? alt : shade(h, lum(h) > 0.2 ? -0.45 : 0.4);
     }
     g.away.accent = a;
     g.home.accent = h;
@@ -1055,6 +1056,8 @@
       var c = t.accent || t.color;
       // very bright team colors (Broncos orange, etc.) swallow a logo of the same color: tone them down behind the logo
       if (lum(c) > 0.18) c = shade(c, lum(c) > 0.35 ? -0.42 : -0.3);
+      // black team colors (Hurricanes, Kings, Nets...) vanish against the dark bug: use their second color
+      if (lum(c) < 0.02 && t.alt && lum(t.alt) > 0.03) { c = t.alt; if (lum(c) > 0.18) c = shade(c, -0.3); }
       return { abbr: t.abbr, logo: logoFor(t), color: c, color2: t.alt && lum(t.alt) > 0.03 ? t.alt : c, ink: inkFor(c), score: g.state === "pre" ? "" : t.score, rec: t.record, rank: t.rank,
         to: foot && s && truthy(cfg.showTimeouts) ? (k === "a" ? s.awayTos : s.homeTos) : null,
         toMax: 3,
