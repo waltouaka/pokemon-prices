@@ -85,6 +85,43 @@ window.SBBugs = (() => {
       const t = (x, k) => `<div class="t ${k}" style="--c:${x.color};--ink:${x.ink}"><div class="blk">${img(x.logo)}<span class="ab">${esc(x.abbr)}</span></div>${sco(x, k)}<div class="under${x.ppTxt ? ' pp' : ''}">${x.ppTxt ? esc(x.ppTxt) : esc(x.fx)}</div></div>`;
       return `<div class="bug b-tnt">${t(v.a, 'a')}<div class="ckb"><span class="pd">${sc(v.period)}</span>${v.clock ? `<b>${esc(v.clock)}</b>` : ''}</div>${t(v.h, 'h')}</div>`;
     },
+
+    // ----- NBA-only bugs -----
+    // ESPN / ABC: team-color slabs, white score boxes, black clock center, timeout bars + bonus under each team
+    abc: v => {
+      const t = (x, k) => `<div class="t ${k}" style="--c:${x.color};--ink:${x.ink}">
+        <div class="top">${k === 'a' ? `${img(x.logo)}<span class="ab">${esc(x.abbr)}</span>${sco(x, k)}` : `${sco(x, k)}<span class="ab">${esc(x.abbr)}</span>${img(x.logo)}`}</div>
+        <div class="sub">${tos(x.bto, 7, 'to')}${x.fouls != null ? `<span class="fo">FOULS ${esc(x.fouls)}</span>` : ''}${x.bonus ? '<span class="bn">BONUS</span>' : ''}</div></div>`;
+      return `<div class="bug b-abc">${t(v.a, 'a')}<div class="ckb"><span class="pd">${sc(v.period)}</span>${v.clock ? `<b>${esc(v.clock)}</b>` : ''}</div>${t(v.h, 'h')}</div>`;
+    },
+    // NBC: navy bar, logos in team-color circles, record under the name, clock block with a gold edge on the right
+    nbc: v => {
+      const t = (x, k) => `<div class="t ${k}" style="--c:${x.color};--ink:${x.ink}"><span class="badge">${img(x.logo)}</span>
+        <div class="nm"><b>${esc(x.abbr)}</b><i>${x.fouls != null ? `F ${esc(x.fouls)}${x.bonus ? ' · <em>BONUS</em>' : ''}` : esc(x.rec)}</i>${tos(x.bto, 7, 'to')}</div>${sco(x, k)}</div>`;
+      return `<div class="bug b-nbc">${t(v.a, 'a')}${t(v.h, 'h')}<div class="ckb">${v.clock ? `<b>${esc(v.clock)}</b>` : ''}<span>${sc(v.period)}</span></div></div>`;
+    },
+    // Prime: black glass, team colors fade in from the edges, center pill clock with a blue accent
+    prime: v => {
+      const t = (x, k) => `<div class="t ${k}" style="--c:${x.color};--ink:${x.ink}">${img(x.logo)}<div class="nm"><b>${esc(x.abbr)}</b>
+        <span class="ln">${tos(x.bto, 7, 'to')}${x.bonus ? '<em>BONUS</em>' : x.fouls != null ? `<i>FOULS ${esc(x.fouls)}</i>` : `<i>${esc(x.rec)}</i>`}</span></div>${sco(x, k)}</div>`;
+      return `<div class="bug b-prime">${t(v.a, 'a')}<div class="ckb"><span class="pd">${sc(v.period)}</span>${v.clock ? `<b>${esc(v.clock)}</b>` : ''}</div>${t(v.h, 'h')}</div>`;
+    },
+
+    // ----- our own NBA bugs -----
+    // Hardwood: heavy bar, giant scores on darker team blocks, black clock; an info rail under the whole bug
+    hardwood: v => {
+      const t = (x, k) => `<div class="t ${k}" style="--c:${x.color};--ink:${x.ink}">${img(x.logo)}<div class="nm"><b>${esc(x.abbr)}</b><i>${esc(x.rec)}</i></div>${sco(x, k)}</div>`;
+      const rail = x => `<span class="rl">${tos(x.bto, 7, 'to')}${x.fouls != null ? `<i>FOULS ${esc(x.fouls)}</i>` : ''}${x.bonus ? '<em>BONUS</em>' : ''}</span>`;
+      const on = v.a.fouls != null || v.a.bto != null;
+      return `<div class="bug b-hardwood"><div class="row">${t(v.a, 'a')}<div class="ckb"><b>${esc(v.clock || '')}</b><span>${sc(v.period)}</span></div>${t(v.h, 'h')}</div>
+        <div class="rail${on ? '' : ' off'}">${rail(v.a)}<span class="mid"></span>${rail(v.h)}</div></div>`;
+    },
+    // Courtside: oversized logos breaking out of the bar, huge numbers, period chip over the clock
+    courtside: v => {
+      const t = (x, k) => `<div class="t ${k}" style="--c:${x.color};--ink:${x.ink}"><span class="lw">${img(x.logo)}</span>
+        <div class="nm"><b>${esc(x.abbr)}</b><span class="ln">${tos(x.bto, 7, 'to')}${x.bonus ? '<em>BONUS</em>' : x.fouls != null ? `<i>FOULS ${esc(x.fouls)}</i>` : `<i>${esc(x.rec)}</i>`}</span></div>${sco(x, k)}</div>`;
+      return `<div class="bug b-courtside">${t(v.a, 'a')}<div class="ckb"><span class="pd">${sc(v.period)}</span>${v.clock ? `<b>${esc(v.clock)}</b>` : ''}</div>${t(v.h, 'h')}</div>`;
+    },
   };
 
   let last = { a: null, h: null }, lastHtml = '';

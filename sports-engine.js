@@ -1061,6 +1061,8 @@
       return { abbr: t.abbr, logo: logoFor(t), color: c, color2: t.alt && lum(t.alt) > 0.03 ? t.alt : c, ink: inkFor(c), score: g.state === "pre" ? "" : t.score, rec: t.record, rank: t.rank,
         to: foot && s && truthy(cfg.showTimeouts) ? (k === "a" ? s.awayTos : s.homeTos) : null,
         toMax: 3,
+        // basketball extras as raw numbers for the NBA bugs (timeout bars, foul count, bonus flag)
+        bto: !hk && bbd && bbd[t.id] && truthy(cfg.showTimeouts) ? bbd[t.id].to : null, fouls: !hk && bbd && bbd[t.id] ? bbd[t.id].fouls : null, bonus: !hk && !!(bbd && bbd[t.id] && bbd[t.id].bonus),
         // basketball: "TOL 6 · FOULS 3" (or BONUS), short like the NBA broadcasts
         ppTxt: pp && String(pp.team.id) === String(t.id) ? ppShort(pp) : "",
         fx: !(bbd && bbd[t.id]) ? "" : hk ? (pp && String(pp.team.id) === String(t.id) ? "" : bbd[t.id].sog != null ? "SOG " + bbd[t.id].sog : "")
