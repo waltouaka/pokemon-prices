@@ -918,3 +918,5 @@ body.preview #sb{cursor:grab}
 
 .sb .ppc{display:inline-block;background:#ffd23f;color:#111;font-weight:900;padding:0 5px;border-radius:2px;font-size:11px;letter-spacing:.04em;font-variant-numeric:tabular-nums}
 .sb[data-sport="hockey"] .side.on-pp .rec{display:none}
+/* fouls / SOG text follows the side's ink on team-colored sides (white teams like the Nets) */
+:is(.skin-block,.skin-slant) .side .fouls,:is(.skin-block,.skin-slant) .side .fouls b{color:inherit}
