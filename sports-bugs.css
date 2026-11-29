@@ -266,3 +266,51 @@
 .b-arena .ta.pp,.b-arena .th.pp{background:#ffd23f}
 .b-arena .ta.pp .ppc,.b-arena .th.pp .ppc{background:transparent;padding:0}
 .b-sn .fx{margin:0}
+
+/* ===== ESPN NHL (stacked) ===== */
+.b-enhl{display:flex;align-items:stretch;font-family:"Archivo",sans-serif;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.b-enhl .rows{display:flex;flex-direction:column;background:#141518;border-radius:4px 0 0 4px}
+.b-enhl .r{position:relative;display:flex;align-items:center;height:42px;width:250px;border-left:7px solid var(--c);padding-right:0;gap:8px}
+.b-enhl .r.h{border-top:1px solid rgba(255,255,255,.08)}
+.b-enhl .r .lg{width:34px;height:34px;object-fit:contain;margin-left:6px}
+.b-enhl .ab{width:62px;color:#fff;font-size:24px;font-weight:900}
+.b-enhl .sog{flex:1;color:#9aa0a8;font-size:11px;font-weight:800;letter-spacing:.05em;white-space:nowrap}
+.b-enhl .sc{width:52px;height:100%;display:grid;place-items:center;background:#24262b;color:#fff;font-size:28px;font-weight:900;font-variant-numeric:tabular-nums}
+.b-enhl .sc.wide{font-size:24px}
+.b-enhl .tag{position:absolute;left:100%;top:6px;height:30px;display:flex;align-items:center;padding:0 10px 0 calc(110px + 10px);margin-left:-0px;white-space:nowrap;background:#ffd23f;color:#111;font-weight:900;font-size:15px;letter-spacing:.04em;font-variant-numeric:tabular-nums;z-index:-1;border-radius:0 4px 4px 0}
+.b-enhl .ckb{width:110px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#c8102e;color:#fff;font-weight:900;border-radius:0 4px 4px 0;line-height:1.05}
+.b-enhl .ckb .pd{font-size:16px}.b-enhl .ckb .ck{font-size:26px;font-variant-numeric:tabular-nums}
+.b-enhl .ckb small{font-size:.7em}
+/* ===== CBC ===== */
+.b-cbc{display:flex;flex-direction:column;font-family:"Archivo",sans-serif;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.b-cbc .cbar{display:flex;height:54px;background:#000;padding:4px;gap:4px;border-radius:3px 3px 0 0}
+.b-cbc .t{display:flex;align-items:stretch;width:206px}
+.b-cbc .t .lg{width:46px;height:46px;object-fit:contain;background:#fff;padding:3px}
+.b-cbc .ab{flex:1;display:flex;align-items:center;padding-left:12px;background:var(--c);color:var(--ink);font-size:26px;font-weight:900}
+.b-cbc .sc{width:56px;display:grid;place-items:center;background:#fff;color:#000;font-size:30px;font-weight:900;font-variant-numeric:tabular-nums}
+.b-cbc .sc.wide{font-size:25px}
+.b-cbc .ckb{width:124px;display:flex;align-items:center;justify-content:center;gap:8px;background:#b4111d;color:#fff;font-weight:900;white-space:nowrap}
+.b-cbc .ckb b{font-size:26px;font-variant-numeric:tabular-nums}.b-cbc .ckb span{font-size:18px}
+.b-cbc .ckb small{font-size:.7em}
+.b-cbc .cinfo{display:grid;grid-template-columns:210px 210px 128px;height:22px;background:#1b1b1d;border-radius:0 0 3px 3px;padding:0 4px;align-items:center}
+.b-cbc .cinfo.off{display:none}
+.b-cbc .cinfo span{padding-left:58px;color:#ddd;font-size:12px;font-weight:800;letter-spacing:.05em;white-space:nowrap}
+.b-cbc .cinfo .ppc{font-size:12px}
+/* ===== TNT NHL ===== */
+.b-tnt{display:flex;align-items:flex-start;font-family:"Archivo",sans-serif;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5))}
+.b-tnt .t{position:relative;display:flex;height:58px}
+.b-tnt .blk{display:flex;align-items:center;gap:8px;width:150px;padding:0 14px;background:var(--c);color:var(--ink);transform:skewX(-14deg);margin:0 -4px}
+.b-tnt .blk>*{transform:skewX(14deg)}
+.b-tnt .lg{width:40px;height:40px;object-fit:contain}
+.b-tnt .ab{font-size:28px;font-weight:900;font-style:italic}
+.b-tnt .sc{width:70px;display:grid;place-items:center;background:#0e0f12;color:#fff;font-size:36px;font-weight:900;font-style:italic;transform:skewX(-14deg);margin:0 -2px;font-variant-numeric:tabular-nums}
+.b-tnt .sc.wide{font-size:30px}
+.b-tnt .t.h{flex-direction:row-reverse}
+.b-tnt .under{position:absolute;top:100%;left:14px;right:14px;height:20px;display:flex;align-items:center;justify-content:center;background:rgba(14,15,18,.92);color:#cfd3da;font-size:11px;font-weight:800;letter-spacing:.06em;transform:skewX(-14deg)}
+.b-tnt .under:empty{display:none}
+.b-tnt .under.pp{background:#ffd23f;color:#111;font-size:13px;font-weight:900}
+.b-tnt .ckb{width:126px;height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;color:#111;font-weight:900;line-height:1.05;transform:skewX(-14deg);margin:0 2px;z-index:1}
+.b-tnt .ckb>*{transform:skewX(14deg)}
+.b-tnt .ckb .pd{font-size:15px;color:#555}.b-tnt .ckb b{font-size:28px;font-variant-numeric:tabular-nums}
+.b-tnt .ckb .pd:only-child{font-size:20px;color:#111}
+.b-tnt .ckb small{font-size:.7em}

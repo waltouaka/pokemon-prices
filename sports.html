@@ -199,6 +199,8 @@ const CUSTOM = [
     ['fireBig', 'Big play test: Justin Jefferson 54 yd pass', 'btn', 'bigplay', 'Shows the BIG PLAY card under your scoreboard'],
   ]],
 ];
+// which sport each broadcast bug belongs to (the custom styles work for every sport)
+const STYLE_SPORT = { cbs:'football', fox:'football', espn:'football', netflix:'football', tv:'basketball', arena:'basketball', sn:'hockey', enhl:'hockey', cbc:'hockey', tnt:'hockey' };
 const STYLES = [
   ['cbs', 'CBS', 'Team-color blocks, blue down & distance over a black clock row.', '<span style="background:#008e97;color:#fff;flex:1">MIA 0</span><span style="flex:1.2;flex-direction:column;font-size:10px;line-height:1.5;background:#0b0b0d"><b style="background:#1c3f93;width:100%;text-align:center">1ST &amp; 10</b>1ST | 14:54</span><span style="background:#002c5f;color:#fff;flex:1">0 IND</span>'],
   ['fox', 'FOX', 'Floating logos and big silver numbers, small clock box.', '<span style="background:#3d5a2e;color:#eee;flex:1">BUF 0</span><span style="background:#1e261c;color:#fff;font-size:10px">11:45</span><span style="background:#3d5a2e;color:#eee;flex:1">0 CHI</span>'],
@@ -206,6 +208,9 @@ const STYLES = [
   ['netflix', 'Netflix', 'Glossy team panels around a dark center tab.', '<span style="background:#aa0000;color:#fff;flex:1;border-radius:6px 0 0 6px">SF 0</span><span style="background:#2a323e;color:#fff;flex:1.1;font-size:10px">2ND &amp; 10</span><span style="background:#003594;color:#fff;flex:1;border-radius:0 6px 6px 0">0 LAR</span>'],
   ['sn', 'Sportsnet', 'Charcoal bar with team-color edges, red clock tab, info strip (power play, SOG).', '<span style="background:#22252a;color:#fff;flex:1;box-shadow:inset 4px 0 0 #00205b">TOR <i style="background:#eee;color:#111;padding:0 4px;font-style:normal">3</i></span><span style="background:#22252a;color:#fff;flex:1;box-shadow:inset 4px 0 0 #c8102e">MTL <i style="background:#eee;color:#111;padding:0 4px;font-style:normal">2</i></span><span style="background:#0c0d10;color:#fff;font-size:10px;box-shadow:inset 0 3px 0 #d6001c">2ND 12:41</span>'],
   ['arena', 'Arena', 'White plate, team-color names, black clock box, colored info tabs (TNT-style).', '<span style="background:#fff;color:#552583;flex:1;box-shadow:inset 4px 0 0 #552583">LAL <b style="color:#111">90</b></span><span style="background:#111;color:#fff;font-size:10px">37.3</span><span style="background:#fff;color:#007a33;flex:1;box-shadow:inset -4px 0 0 #007a33"><b style="color:#111">96</b> BOS</span>'],
+  ['enhl', 'ESPN', 'Stacked team rows with a red clock box; the PP tag slides out of the team on a power play.', '<span style="background:#141518;color:#fff;flex:1;flex-direction:column;font-size:10px;line-height:1.4;box-shadow:inset 4px 0 0 #00205b">TOR 3<br>MTL 2</span><span style="background:#c8102e;color:#fff;font-size:10px">2ND</span>'],
+  ['cbc', 'Hockey Night', 'Black bar, team-color name boxes, white scores, red period box (CBC-style).', '<span style="background:#00205b;color:#fff;flex:1">TOR</span><span style="background:#fff;color:#000">3</span><span style="background:#af1e2d;color:#fff;flex:1">MTL</span><span style="background:#fff;color:#000">2</span><span style="background:#b4111d;color:#fff;font-size:10px">2ND</span>'],
+  ['tnt', 'TNT', 'Angled team blocks, italic scores, PP tag under the team (TNT-style).', '<span style="background:#00205b;color:#fff;flex:1;font-style:italic;transform:skewX(-12deg)">TOR</span><span style="background:#0e0f12;color:#fff;font-style:italic">3</span><span style="background:#fff;color:#111;font-size:10px">2ND</span><span style="background:#0e0f12;color:#fff;font-style:italic">2</span><span style="background:#af1e2d;color:#fff;flex:1;font-style:italic;transform:skewX(-12deg)">MTL</span>'],
   ['tv', 'TV', 'NBA-broadcast look: color blocks, white clock plate, fouls & bonus strip.', '<span style="background:#552583;color:#fff;font-size:18px">90</span><span style="background:#fff;color:#000;flex:1;flex-direction:column;font-size:13px;line-height:1">37.3<small style="font-size:8px">4TH</small></span><span style="background:#8a8d8f;color:#fff;font-size:18px">96</span>'],
   ['block', 'Block', 'Solid team-color blocks, flat broadcast look.', '<span style="background:#fec524;color:#000">DEN</span><span style="background:#b38a19;color:#000">118</span><span style="background:#0b0b10;flex:1;color:#fff">Q4</span><span style="background:#36005f;color:#fff">107</span><span style="background:#4e008e;color:#fff">UTA</span>'],
   ['jumbo', 'Jumbo', 'Giant scores, white clock plate in the middle.', '<span style="background:#0b0b10;color:#fff">DEN</span><span style="background:#fec524;color:#000;font-size:20px">118</span><span style="background:#fff;color:#000;flex:1">Q4</span><span style="background:#4e008e;color:#fff;font-size:20px">107</span><span style="background:#0b0b10;color:#fff">UTA</span>'],
@@ -217,7 +222,7 @@ const STYLES = [
 ];
 function buildStyles() {
   $('p-styles').innerHTML = `${CAT === 'football' ? `<div class="sec"><h4>Layout</h4><div class="seg2"><button class="btn ${C.layout !== 'full' ? 'on' : ''}" data-lay="minimal">Minimal bar</button><button class="btn ${C.layout === 'full' ? 'on' : ''}" data-lay="full">Full + football field</button></div></div>` : ''}
-    <div class="sec"><h4>Style</h4><div class="stylecards">${STYLES.map(([k, n, d, m]) => `<button class="sc ${(C.skin || 'block') === k ? 'on' : ''}" data-skin="${k}"><div class="mini">${m}</div><b>${n}</b><small>${d}</small></button>`).join('')}</div></div>
+    <div class="sec"><h4>Style</h4><div class="stylecards">${STYLES.filter(([k]) => !STYLE_SPORT[k] || STYLE_SPORT[k] === CAT).map(([k, n, d, m]) => `<button class="sc ${(C.skin || 'block') === k ? 'on' : ''}" data-skin="${k}"><div class="mini">${m}</div><b>${n}</b><small>${d}</small></button>`).join('')}</div></div>
     <div class="hint">Colors, font and corners for any style are in <b>Theme</b>.</div>`;
 }
 $('p-styles').onclick = e => {
@@ -274,6 +279,7 @@ for (let i = CUSTOM.length - 1; i >= 0; i--) if (!CUSTOM[i][1].length) CUSTOM.sp
 let S = Object.assign({ league: CATS[CAT].leagues[0], teamId: '', team: '', eventId: '', label: '', show: true }, ls.get(ck('state'), {}));
 if (!CATS[CAT].leagues.includes(S.league)) S.league = CATS[CAT].leagues[0];
 let C = Object.assign({ skin: 'block' }, ...CUSTOM.flatMap(([, rows]) => rows.map(r => ({ [r[0]]: r[3] }))), ls.get(ck('custom'), {}));
+if (STYLE_SPORT[C.skin] && STYLE_SPORT[C.skin] !== CAT) C.skin = { football: 'cbs', basketball: 'tv', hockey: 'sn' }[CAT] || 'block';   // a bug from another sport → this sport's default
 if (CAT !== 'football') { C.layout = 'minimal'; C.testDrive = false; }
 if (!ls.get(ck('v3'), false)) { C.enableAlerts = false; ls.set(ck('v3'), true); }   // alerts start off (turn on in Customize)
 let T = Object.assign({}, ls.get(ck('theme'), {}));

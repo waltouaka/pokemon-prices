@@ -65,6 +65,26 @@ window.SBBugs = (() => {
         <span class="th${v.h.ppTxt ? ' pp' : ''}" style="--c:${v.h.color};--ink:${v.h.ink}">${tos(v.h.to, v.h.toMax)}${fx(v.h)}</span>
       </div>
     </div>`,
+
+    // ----- NHL-only bugs -----
+    // ESPN NHL: two stacked team rows top-left, period + clock column, PP tag sticks out of the team row
+    enhl: v => {
+      const row = (t, k) => `<div class="r ${k}${t.ppTxt ? ' pp' : ''}" style="--c:${t.color};--ink:${t.ink}">${img(t.logo)}<span class="ab">${esc(t.abbr)}</span><span class="sog">${esc(t.fx)}</span>${sco(t, k)}${t.ppTxt ? `<span class="tag">${esc(t.ppTxt)}</span>` : ''}</div>`;
+      return `<div class="bug b-enhl"><div class="rows">${row(v.a, 'a')}${row(v.h, 'h')}</div>
+        <div class="ckb"><span class="pd">${sc(v.period)}</span>${v.clock ? `<span class="ck">${esc(v.clock)}</span>` : ''}</div></div>`;
+    },
+    // CBC Hockey Night style: black bar, team-color name boxes, white score boxes, red period box, info line under
+    cbc: v => {
+      const t = (x, k) => `<div class="t ${k}" style="--c:${x.color};--ink:${x.ink}">${img(x.logo)}<span class="ab">${esc(x.abbr)}</span>${sco(x, k)}</div>`;
+      const inf = x => x.ppTxt ? `<b class="ppc">${esc(x.ppTxt)}</b>` : esc(x.fx);
+      return `<div class="bug b-cbc"><div class="cbar">${t(v.a, 'a')}${t(v.h, 'h')}<div class="ckb">${v.clock ? `<b>${esc(v.clock)}</b>` : ''}<span>${sc(v.period)}</span></div></div>
+        <div class="cinfo${v.a.fx || v.h.fx || v.a.ppTxt || v.h.ppTxt ? '' : ' off'}"><span>${inf(v.a)}</span><span>${inf(v.h)}</span><span></span></div></div>`;
+    },
+    // TNT NHL style: angled team blocks, big italic scores, PP tab hangs under the team
+    tnt: v => {
+      const t = (x, k) => `<div class="t ${k}" style="--c:${x.color};--ink:${x.ink}"><div class="blk">${img(x.logo)}<span class="ab">${esc(x.abbr)}</span></div>${sco(x, k)}<div class="under${x.ppTxt ? ' pp' : ''}">${x.ppTxt ? esc(x.ppTxt) : esc(x.fx)}</div></div>`;
+      return `<div class="bug b-tnt">${t(v.a, 'a')}<div class="ckb"><span class="pd">${sc(v.period)}</span>${v.clock ? `<b>${esc(v.clock)}</b>` : ''}</div>${t(v.h, 'h')}</div>`;
+    },
   };
 
   let last = { a: null, h: null }, lastHtml = '';
