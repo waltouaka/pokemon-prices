@@ -291,6 +291,11 @@ const LTC = { me06:'DLR', '30th':'30C', me05:'PBL', me04:'CRI', me03:'POR', 'me0
   'sv10.5b':'BLK', 'sv10.5w':'WHT', sv10:'DRI', sv09:'JTG', 'sv08.5':'PRE', sv08:'SSP', 'sv07':'SCR', 'sv06.5':'SFA', sv06:'TWM', 'sv05':'TEF', 'sv04.5':'PAF',
   sv04:'PAR', 'sv03.5':'MEW', sv03:'OBF', sv02:'PAL', sv01:'SVI', svp:'SVP' };
 const POCKET = /^(A|B)\d+[a-z]?$|^P-[AB]$/;
+// set list cleanup: no TCG Pocket (digital), trainer kits, McDonald's, jumbo/sample/energy-only stuff
+const HIDE_SET = id => POCKET.test(id) || /^tk-|^20\d\d[a-z]+$/.test(id) || ['jumbo', 'sp', 'fut2020', 'ex5.5', 'miscp', 'mee', 'sve', 'xya', 'ru1', 'wp'].includes(id);
+// subsets (Trainer Gallery, Galarian Gallery, Shiny Vault, Classic Collection) fold into their main set instead of their own tile
+const SUBSETS = { swsh9: ['swsh9tg'], swsh10: ['swsh10tg'], swsh11: ['swsh11tg'], swsh12: ['swsh12tg'], 'swsh12.5': ['swsh12.5gg'], 'swsh4.5': ['swsh4.5sv'], sm115: ['sma'], cel25: ['cel25cc'], '30th': ['30th-c'] };
+const IS_SUBSET = id => Object.values(SUBSETS).some(a => a.includes(id));
 // PokeDATA set images for sets the official site has no logo file for
 const PDATA = { me06:3954, '30th':3921, '30th-c':3922, mep:575, 'sv10.5b':570, 'sv10.5w':571, me05:3859, me04:3850, me03:3665, 'me02.5':3591, me02:3589, me01:574, sv10:567, sv09:562 };
 const imgAlts = (base, q='high') => {
@@ -718,7 +723,7 @@ else {
         ...sets.slice().reverse().map(x=>({id:'set:'+x.set_id, name:x.set_name, code:x.set_id, pack:opPackImg(x.set_id), kind:/^EB/.test(x.set_id)?'Extra Booster':/^PRB/.test(x.set_id)?'Premium Booster':'Booster'})),
         ...decks.slice().reverse().map(x=>({id:'deck:'+x.structure_deck_id, pack:opPackImg(x.structure_deck_id), name:x.structure_deck_name.replace(/^Starter Deck( EX)?\s*\d*:\s*/,''), code:x.structure_deck_id, kind:'Starter Deck'}))];
     }
-    return setsCache[g] = (await api('/sets')).slice().reverse().map(x=>({id:x.id, name:x.name, code:x.id, logo:x.logo || `https://assets.tcgdex.net/en/x/${x.id}/logo`, count:x.cardCount?.total})); // newest first
+    return setsCache[g] = (await api('/sets')).slice().reverse().filter(x => !HIDE_SET(x.id) && !IS_SUBSET(x.id)).map(x=>({id:x.id, name:x.name, code:x.id, logo:x.logo || `https://assets.tcgdex.net/en/x/${x.id}/logo`, count:x.cardCount?.total})); // newest first
   }
   let opAll = null;
   async function opSearchAll(){
@@ -741,7 +746,7 @@ else {
             showCards(list, $('#res'), true, Object.fromEntries(list.map(c=>[c.id,c])));
           } else {
             const list = await api(`/cards?name=${encodeURIComponent(q)}&pagination:itemsPerPage=120`);
-            showCards(list.filter(c=>c.image), $('#res'), true);
+            showCards(list.filter(c=>c.image && !HIDE_SET(c.id.split('-').slice(0,-1).join('-'))), $('#res'), true);   // search skips Pocket / kits / McDonald's too
           }
         }catch(e){ $('#res').innerHTML=`<div class="status">Search failed (${esc(e.message)})</div>`; }
       };
@@ -839,6 +844,8 @@ else {
         set = await api('/sets/'+encodeURIComponent(id));
         $('#crumb').innerHTML = `${(set.logo||set.id)?`<img src="${esc(set.logo||`https://assets.tcgdex.net/en/x/${set.id}/logo`)}.webp" data-fail="remove" onerror="imgErr(this,'${esc(set.logo||`https://assets.tcgdex.net/en/x/${set.id}/logo`)}','logo')">`:''}<div><b>${esc(set.name)}</b><div class="muted">${esc(set.serie?.name||'')} ${set.releaseDate?'· '+esc(set.releaseDate):''}</div></div>`;
         cards = set.cards||[];
+        // + its Trainer Gallery / Shiny Vault / Classic Collection cards
+        for(const sub of (SUBSETS[id] || [])){ try{ const ss = await api('/sets/'+encodeURIComponent(sub)); cards = cards.concat(ss.cards || []); }catch(_){} }
       }
     }catch(e){ $('#res').innerHTML=`<div class="status">Couldn't load set (${esc(e.message)})</div>`; return; }
 
