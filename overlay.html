@@ -121,6 +121,7 @@ const imgAlts = (base, q='high') => {
       `https://images.pokemontcg.io/${ptcgSet(set)}/logo.png` ].filter(Boolean);
   }
   const n = loc.replace(/^0+(?=\d)/, ''), n3 = /^\d+$/.test(n) ? n.padStart(3, '0') : loc;
+  if(set === '30th-c') return [`https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/30C/30C_CC${n}_R_EN_${q === 'high' ? 'LG' : 'SM'}.png`];   // Classic Collection lives inside 30th Celebration as CC1, CC2...
   if(POCKET.test(set)) return [`https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/pocket/${set}/${set}_${n3}_EN_SM.webp`];
   return [ LTC[set] ? '' : `https://images.pokemontcg.io/${ptcgSet(set)}/${n}${q === 'high' ? '_hires' : ''}.png`,
     LTC[set] ? `https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/${LTC[set]}/${LTC[set]}_${n3}_R_EN_${q === 'high' ? 'LG' : 'SM'}.png` : '',
