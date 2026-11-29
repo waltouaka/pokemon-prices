@@ -39,6 +39,32 @@ window.SBBugs = (() => {
       ${tm(v.h, 'h', `<div class="nums">${sco(v.h, 'h')}<span class="rc">${esc(v.h.rec)}</span><div class="tofx">${tos(v.h.to, v.h.toMax)}${fx(v.h)}</div></div>${img(v.h.logo)}`)}
     </div>`,
 
+
+    // Sportsnet-style (NHL in Canada): charcoal bar, team-color edges, clock tab, info strip under it
+    sn: v => `<div class="bug b-sn">
+      <div class="row">
+        ${tm(v.a, 'a', `${img(v.a.logo)}<span class="ab">${esc(v.a.abbr)}</span>${sco(v.a, 'a')}`)}
+        ${tm(v.h, 'h', `${img(v.h.logo)}<span class="ab">${esc(v.h.abbr)}</span>${sco(v.h, 'h')}`)}
+        <div class="ckb"><span class="pd">${sc(v.period)}</span>${v.clock ? `<span class="ck">${esc(v.clock)}</span>` : ''}</div>
+      </div>
+      <div class="strip${v.dd || v.a.fx || v.h.fx || v.a.to != null ? '' : ' off'}">
+        <span class="sa">${tos(v.a.to, v.a.toMax)}${esc(v.a.fx)}</span><span class="sh">${tos(v.h.to, v.h.toMax)}${esc(v.h.fx)}</span><span class="sd">${sc(v.dd)}</span>
+      </div>
+    </div>`,
+
+    // Arena (TNT-style NBA): white plate, team-color names, black clock box, colored info tabs underneath
+    arena: v => `<div class="bug b-arena">
+      <div class="row">
+        ${tm(v.a, 'a', `${img(v.a.logo)}<div class="nm"><b>${esc(v.a.abbr)}</b><i>${esc(v.a.rec)}</i></div>${sco(v.a, 'a')}`)}
+        <div class="ckb">${v.clock ? `<b>${esc(v.clock)}</b>` : ''}<span>${sc(v.period)}</span></div>
+        ${tm(v.h, 'h', `${sco(v.h, 'h')}<div class="nm"><b>${esc(v.h.abbr)}</b><i>${esc(v.h.rec)}</i></div>${img(v.h.logo)}`)}
+      </div>
+      <div class="tabs">
+        <span class="ta" style="--c:${v.a.color};--ink:${v.a.ink}">${tos(v.a.to, v.a.toMax)}${fx(v.a)}</span>
+        <span class="td">${sc(v.dd)}</span>
+        <span class="th" style="--c:${v.h.color};--ink:${v.h.ink}">${tos(v.h.to, v.h.toMax)}${fx(v.h)}</span>
+      </div>
+    </div>`,
   };
 
   let last = { a: null, h: null }, lastHtml = '';

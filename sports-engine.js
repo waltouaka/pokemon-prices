@@ -706,6 +706,7 @@
     if (clk.secs === null || clk.secs <= 0) return;
     clk.secs -= 1;
     setClockDisplay(fmtClock());
+    if (current && current.state === "in") { if (sport() === "hockey") drawBB(bball.id === current.eventId ? bball.data : null, current); drawBug(current); }
   }
 
   // Flip-clock style transition: slides the old value up and out while
@@ -904,39 +905,125 @@
 
   // basketball: timeouts left + team fouls this period, counted from ESPN's play-by-play
   var bball = { id: null, t: 0, data: null, busy: false };
+  // live extras from the play-by-play: NBA timeouts / team fouls / bonus, NHL shots on goal / power play
+  function secsOf(c) { var m = String(c || "").match(/^(\d+):(\d{2})/); return m ? +m[1] * 60 + +m[2] : (/^\d+(\.\d+)?$/.test(String(c || "")) ? Math.floor(+c) : null); }
   function basketballExtras(g) {
     var sp = sport();
-    if ((sp !== "basketball" && sp !== "ncaab") || g.state !== "in") { drawBB(null, g); return; }
+    var bb = sp === "basketball" || sp === "ncaab", hk = sp === "hockey";
+    if ((!bb && !hk) || g.state !== "in") { drawBB(null, g); return; }
     drawBB(bball.id === g.eventId ? bball.data : null, g);
     if (bball.busy || (bball.id === g.eventId && Date.now() - bball.t < 7000)) return;
     bball.busy = true;
     fetch(summaryEndpoint(g.eventId), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
-      var plays = d.plays || [], per = g.period, out = {};
-      var college = sp === "ncaab";
-      var otPeriods = Math.max(0, per - (college ? 2 : 4));
-      [g.away, g.home].forEach(function (t) {
-        var used = 0, fouls = 0;
-        plays.forEach(function (p) {
-          var tid = p.team && String(p.team.id), txt = ((p.type && p.type.text) || "") + " " + (p.text || "");
-          if (tid !== String(t.id)) return;
-          if (/timeout/i.test(txt) && !/official|tv timeout|media/i.test(txt)) used++;
-          var pp = p.period && (p.period.number || p.period);
-          if (pp === per && /foul/i.test(txt) && !/offensive|technical|flagrant|delay/i.test(txt)) fouls++;
-        });
-        var total = college ? 0 : 7 + otPeriods * 2;
-        out[t.id] = { to: total ? Math.max(0, total - used) : null, fouls: fouls, bonus: fouls >= (college ? 7 : (per > 4 ? 4 : 5)) };
-      });
+      var out = hk ? hockeyExtras(d, g) : hoopsExtras(d, g, sp === "ncaab");
       bball = { id: g.eventId, t: Date.now(), data: out, busy: false };
       if (current && current.eventId === g.eventId) { drawBB(out, current); drawBug(current); }
     }).catch(function () { bball.busy = false; });
   }
+  function hoopsExtras(d, g, college) {
+    var plays = d.plays || [], per = g.period, out = {};
+    var clockNow = secsOf(g.clock);
+    var regs = college ? 2 : 4, ot = per > regs;
+    var fouls = {}, late = {}, used = {}, usedQ4 = {}, usedOT = {};
+    [g.away, g.home].forEach(function (t) { var k = String(t.id); fouls[k] = late[k] = used[k] = usedQ4[k] = usedOT[k] = 0; });
+    plays.forEach(function (p) {
+      var tid = p.team && String(p.team.id); if (!(tid in fouls)) return;
+      var ty = (p.type && p.type.text) || "", tx = p.text || "";
+      var pp = p.period && (p.period.number || p.period);
+      // timeouts: real team timeouts only; a lost coach's challenge costs one, a won challenge keeps it
+      var isTO = /timeout/i.test(ty) && !/official|tv|media/i.test(ty);
+      var lostChallenge = /challenge/i.test(ty) && !/overturned|retain/i.test(ty + " " + tx);
+      if (isTO || lostChallenge) { used[tid]++; if (pp === regs) usedQ4[tid]++; if (pp === per && ot) usedOT[tid]++; }
+      // team fouls this period: personal-type fouls (not offensive, technical or flagrant)
+      if (pp === per && /foul/i.test(ty) && !/offensive|technical|flagrant|double|delay/i.test(ty)) {
+        fouls[tid]++;
+        var cs = secsOf(p.clock && p.clock.displayValue);
+        if (!college && cs !== null && cs <= 120) late[tid]++;
+      }
+    });
+    [g.away, g.home].forEach(function (t) {
+      var k = String(t.id), opp = String((t === g.away ? g.home : g.away).id);
+      var left = null;
+      if (!college) {
+        if (ot) left = Math.max(0, 2 - usedOT[k]);
+        else {
+          left = Math.max(0, 7 - used[k]);
+          if (per === 4) { left = Math.min(left, Math.max(0, 4 - usedQ4[k])); if (clockNow !== null && clockNow <= 120) left = Math.min(left, 2); }
+        }
+      }
+      var limit = college ? 7 : (ot ? 4 : 5);
+      // BONUS goes on the team that shoots it: the OTHER team reached the foul limit (or 2 fouls in the last 2:00)
+      var bonus = fouls[opp] >= limit || (!college && late[opp] >= 2);
+      out[t.id] = { to: left, fouls: fouls[k], bonus: bonus };
+    });
+    return out;
+  }
+  function hockeyExtras(d, g) {
+    var plays = d.plays || [], out = {};
+    var perLen = function (n) { return n <= 3 ? 1200 : 300; };
+    var elapsedAt = function (per, clockSecs) { var t = 0; for (var i = 1; i < per; i++) t += perLen(i); return t + perLen(per) - (clockSecs || 0); };
+    var ids = [String(g.away.id), String(g.home.id)];
+    var pens = [];
+    plays.forEach(function (p) {
+      var ty = p.type || {}, tid = p.team && String(p.team.id);
+      var mins = parseInt(ty.penaltyMinutes, 10);
+      if (!mins || ids.indexOf(tid) < 0) return;
+      if (/misconduct|game/i.test(ty.penaltyType || "") || mins >= 10) return;   // misconducts don't change the manpower
+      var per = p.period && (p.period.number || p.period);
+      pens.push({ team: tid, t: elapsedAt(per, secsOf(p.clock && p.clock.displayValue)), len: mins * 60, minor: mins <= 4, done: false });
+    });
+    // matching penalties at the same moment cancel out (fighting majors, coincidental minors)
+    pens.forEach(function (a) { if (a.done) return; var b = pens.filter(function (x) { return !x.done && x !== a && x.team !== a.team && x.t === a.t && x.len === a.len; })[0]; if (b) { a.done = b.done = true; } });
+    pens = pens.filter(function (x) { return !x.done; });
+    pens.forEach(function (x) { x.end = x.t + x.len; });
+    // a power-play goal ends the oldest minor of the short-handed team
+    plays.forEach(function (p) {
+      if (!p.scoringPlay || !p.team) return;
+      var per = p.period && (p.period.number || p.period), tg = elapsedAt(per, secsOf(p.clock && p.clock.displayValue));
+      var scorer = String(p.team.id);
+      var act = function (team) { return pens.filter(function (x) { return x.team === team && x.t <= tg && x.end > tg; }); };
+      var opp = ids[0] === scorer ? ids[1] : ids[0];
+      if (act(opp).length > act(scorer).length) { var m = act(opp).filter(function (x) { return x.minor; }).sort(function (a, b) { return a.t - b.t; })[0]; if (m) m.end = tg; }
+    });
+    var stats = {};
+    ((d.boxscore && d.boxscore.teams) || []).forEach(function (t) {
+      var o = {}; (t.statistics || []).forEach(function (x) { o[x.name] = x.displayValue; });
+      stats[String(t.team && t.team.id)] = o;
+    });
+    ids.forEach(function (k) {
+      out[k] = { sog: stats[k] && stats[k].shotsTotal != null ? stats[k].shotsTotal : null, pens: pens.filter(function (x) { return x.team === k; }).map(function (x) { return x.end; }) };
+    });
+    out.elapsedAt = elapsedAt;
+    return out;
+  }
+  // which team is on the power play right now, how long is left, and the strength (5 ON 4 ...)
+  function powerPlay(g) {
+    var d = bball.id === (g && g.eventId) ? bball.data : null;
+    if (!d || !d.elapsedAt || g.state !== "in") return null;
+    var cs = clk.secs !== null ? clk.secs : secsOf(g.clock);
+    if (cs === null) return null;
+    var now = d.elapsedAt(g.period, cs);
+    var a = String(g.away.id), h = String(g.home.id);
+    var act = function (k) { return ((d[k] && d[k].pens) || []).filter(function (e) { return e > now; }).sort(function (x, y) { return x - y; }); };
+    var pa = act(a), ph = act(h);
+    if (pa.length === ph.length) return null;
+    var shorty = pa.length > ph.length ? pa : ph, other = pa.length > ph.length ? ph : pa;
+    var left = shorty[other.length] - now;   // until the extra penalty runs out
+    var skA = 5 - Math.min(2, pa.length), skH = 5 - Math.min(2, ph.length);
+    var ppTeam = pa.length > ph.length ? g.home : g.away;
+    if (g.period > 3 && skA === skH) return null;
+    return { team: ppTeam, left: Math.max(0, left), str: pa.length > ph.length ? skH + " ON " + skA : skA + " ON " + skH };
+  }
+  function ppText(pp) { return pp ? pp.team.abbr + " " + (pp.str === "5 ON 4" || pp.str === "4 ON 3" ? "POWER PLAY" : pp.str) + " " + Math.floor(pp.left / 60) + ":" + ("0" + (pp.left % 60)).slice(-2) : ""; }
   function drawBB(data, g) {
     [["away", g.away], ["home", g.home]].forEach(function (x) {
       var el = $(x[0] + "Fouls"); if (!el) return;
       var d = data && data[x[1].id];
+      if (sport() === "hockey") { var pp = powerPlay(g), ddEl = $("downDistance"); if (ddEl) ddEl.textContent = ppText(pp); var sbE = $("sb"); if (sbE) sbE.classList.toggle("sb--pp", !!pp); }
       if (!d) { el.innerHTML = ""; if (sport() === "basketball" || sport() === "ncaab") timeouts($(x[0] + "Tos"), null); return; }
+      if (sport() === "hockey") { el.innerHTML = d.sog != null ? 'SOG <b>' + d.sog + "</b>" : ""; return; }
       if (d.to !== null) timeouts($(x[0] + "Tos"), d.to, 7);
-      el.innerHTML = d.bonus ? '<b class="bonus">BONUS</b>' : 'FOULS: <b>' + d.fouls + "</b>";
+      el.innerHTML = 'FOULS <b>' + d.fouls + "</b>" + (d.bonus ? ' <b class="bonus">BONUS</b>' : "");
     });
   }
 
@@ -949,7 +1036,9 @@
     sb.classList.toggle("sb--testing", on && testing);
     if (!on) { if (wrap) wrap.innerHTML = ""; return; }
     var s = g.situation, foot = sport() === "football";
-    var bbd = (sport() === "basketball" || sport() === "ncaab") && g.state === "in" && bball.id === g.eventId ? bball.data : null;
+    var hk = sport() === "hockey";
+    var bbd = (sport() === "basketball" || sport() === "ncaab" || hk) && g.state === "in" && bball.id === g.eventId ? bball.data : null;
+    var pp = hk ? powerPlay(g) : null;
     var team = function (t, k) {
       var c = t.accent || t.color;
       // very bright team colors (Broncos orange, etc.) swallow a logo of the same color: tone them down behind the logo
@@ -958,11 +1047,13 @@
         to: foot && s && truthy(cfg.showTimeouts) ? (k === "a" ? s.awayTos : s.homeTos) : null,
         toMax: 3,
         // basketball: "TOL 6 · FOULS 3" (or BONUS), short like the NBA broadcasts
-        fx: bbd && bbd[t.id] ? [truthy(cfg.showTimeouts) && bbd[t.id].to != null ? "TOL " + bbd[t.id].to : "", bbd[t.id].bonus ? "BONUS" : "FOULS " + bbd[t.id].fouls].filter(Boolean).join(" · ") : "",
+        fx: !(bbd && bbd[t.id]) ? "" : hk ? (bbd[t.id].sog != null ? "SOG " + bbd[t.id].sog : "")
+          : [truthy(cfg.showTimeouts) && bbd[t.id].to != null ? "TOL " + bbd[t.id].to : "", "FOULS " + bbd[t.id].fouls, bbd[t.id].bonus ? "BONUS" : ""].filter(Boolean).join(" · "),
+        pp: !!(pp && String(pp.team.id) === String(t.id)),
         ball: foot && g.state === "in" && !!(s && s.possessionId) && String(s.possessionId) === String(t.id) };
     };
     var clock = $("time").classList.contains("none") ? "" : ($("timeCur").textContent || "");
-    var dd = foot && g.state === "in" && s && s.dd ? String(s.dd).split(/\s+at\s+/i)[0] : "";
+    var dd = foot && g.state === "in" && s && s.dd ? String(s.dd).split(/\s+at\s+/i)[0] : (pp ? ppText(pp) : "");
     var lk = leaguePath().split("/")[1] || "nfl";
     SBBugs.render(wrap, cfg.skin, {
       a: team(g.away, "a"), h: team(g.home, "h"), period: $("period").textContent || "", clock: clock, dd: dd, status: "",

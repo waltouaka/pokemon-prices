@@ -910,3 +910,8 @@ body.preview #sb{cursor:grab}
 .sb[data-sport="basketball"] .tos{gap:2px}
 .sb[data-sport="basketball"] .tos b{width:6px}
 .sb[data-sport="basketball"] .fouls{font-size:10px}
+
+/* hockey power play strip (uses the down & distance line) */
+.sb[data-sport="hockey"] .dd{color:#ffd23f;font-weight:900;letter-spacing:.04em}
+.sb .fouls .bonus{color:#ffd23f;margin-left:4px}
+.sb[data-sport="hockey"] .fouls{font-size:11px;letter-spacing:.04em;margin-left:6px}
