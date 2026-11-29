@@ -112,7 +112,13 @@ const imgAlt = (base, q='high') => {
 window.imgErr = function(el, base, q){
   const st = +(el.dataset.st || 0); el.dataset.st = st + 1;
   const next = [q === 'logo' ? '' : img(base, q, 'png'), imgAlt(base, q === 'logo' ? 'high' : q)].slice(st).find(Boolean);
-  if(next){ el.dataset.st = next === imgAlt(base, q === 'logo' ? 'high' : q) ? 9 : st + 1; el.src = next; return; }
+  if(next){
+    const isAlt = next === imgAlt(base, q === 'logo' ? 'high' : q);
+    el.dataset.st = isAlt ? 9 : st + 1;
+    // pokemontcg.io answers missing cards with a 640px-wide card back: treat that as "no image"
+    if(isAlt) el.onload = () => { if(el.naturalWidth === 640){ el.onload = null; imgErr(el, base, q); } };
+    el.src = next; return;
+  }
   el.onerror = null;
   if(el.dataset.fail === 'noimg') el.outerHTML = `<div class=noimg>${esc(el.dataset.code || '')}</div>`;
   else if(el.dataset.fail === 'remove') el.remove();
@@ -120,7 +126,7 @@ window.imgErr = function(el, base, q){
 };
 // preload with the backups too
 const preloadCard = (base, q='high') => new Promise(r => { const urls = [img(base, q), img(base, q, 'png'), imgAlt(base, q)].filter(Boolean); let i = 0; const pre = new Image();
-  pre.onload = () => r(pre.src); pre.onerror = () => { i++; if(i < urls.length) pre.src = urls[i]; else r(''); }; pre.src = urls[0]; setTimeout(() => r(''), 3500); });
+  pre.onload = () => { if(i === 2 && pre.naturalWidth === 640) r(''); else r(pre.src); }; pre.onerror = () => { i++; if(i < urls.length) pre.src = urls[i]; else r(''); }; pre.src = urls[0]; setTimeout(() => r(''), 3500); });
 
 /* ---------- One Piece (OPTCG API — free, no key, TCGplayer prices) ---------- */
 const OP_API = 'https://optcgapi.com/api';
