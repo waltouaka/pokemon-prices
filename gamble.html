@@ -107,6 +107,62 @@
   .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:var(--gold); color:#000; font-weight:900; padding:10px 18px; border-radius:10px; opacity:0; transition:opacity .2s; pointer-events:none; }
   .toast.show { opacity:1; }
 </style>
+
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&display=swap" rel="stylesheet">
+<style>
+/* ===== control panel in the site theme (same look as Cards / Scoreboard) ===== */
+body.panel{--tile:rgba(255,255,255,.07);--tile2:rgba(255,255,255,.13);--muted:#a99cc0;--line:rgba(255,255,255,.09);--gold:#fff;
+  font-family:Archivo,system-ui,sans-serif;font-weight:700;font-size:14px;color:#fff;background:#1E1A34}
+body.panel::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(125deg,#1E1A34 0%,#2b1f5c 22%,#1E1A34 45%,#3a1d63 68%,#15122a 85%,#1E1A34 100%);background-size:300% 300%;animation:pbg 22s ease-in-out infinite}
+@keyframes pbg{0%{background-position:0% 30%}50%{background-position:100% 70%}100%{background-position:0% 30%}}
+body.panel #panel{max-width:1240px;padding:16px 18px 40px}
+body.panel button,body.panel input,body.panel select{font-family:inherit;font-weight:800;color:#fff}
+body.panel .top{gap:10px;margin-bottom:16px}
+body.panel .backhome{display:inline-flex;align-items:center;height:40px;padding:0 14px;border-radius:10px;background:var(--tile);color:#fff;text-decoration:none;font-weight:800}
+body.panel .backhome:hover{background:var(--tile2)}
+body.panel .ttl{display:flex;align-items:center;gap:12px;margin-right:auto}
+body.panel .ttl img{width:46px;height:46px;border-radius:50%;border:2px solid #fff;object-fit:cover}
+body.panel .top h1{font-family:Archivo,sans-serif;font-weight:900;font-size:26px;font-stretch:120%;letter-spacing:-.6px;line-height:1;margin:0}
+body.panel .top h1 span{color:#fff}
+body.panel .ttl small{display:block;color:var(--muted);font-size:13px;font-weight:700;margin-top:3px;letter-spacing:0}
+body.panel .wipt{font-style:normal;font-size:10px;letter-spacing:.08em;background:#ffd23f;color:#111;padding:2px 6px;border-radius:4px;vertical-align:middle;margin-left:6px;font-stretch:100%}
+body.panel button{background:var(--tile);border-radius:10px;padding:10px 14px;transition:background .15s,transform .08s}
+body.panel button:hover{background:var(--tile2);filter:none}
+body.panel button.gold,body.panel button.go{background:#fff;color:#000;font-weight:900}
+body.panel button.gold:hover,body.panel button.go:hover{background:#e9e4f5}
+body.panel button.plus{background:rgba(34,197,94,.22);color:#86efac}body.panel button.plus:hover{background:rgba(34,197,94,.36)}
+body.panel button.minus{background:rgba(239,68,68,.2);color:#fca5a5}body.panel button.minus:hover{background:rgba(239,68,68,.34)}
+body.panel input,body.panel select{background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+body.panel input:focus,body.panel select:focus{border-color:rgba(255,255,255,.5)}
+body.panel select option{background:#1E1A34}
+body.panel input[type=range]{padding:0;border:0;background:none;accent-color:#fff}
+body.panel input[type=checkbox]{accent-color:#fff;width:16px;height:16px}
+body.panel details{background:rgba(0,0,0,.25);border-radius:16px;padding:14px 16px;margin-top:16px}
+body.panel summary{font-weight:900;font-size:15px}
+body.panel .settings label{color:var(--muted);font-weight:800;letter-spacing:.04em}
+body.panel .preview-wrap{border-radius:12px;background:repeating-conic-gradient(rgba(255,255,255,.05) 0% 25%,rgba(255,255,255,.02) 0% 50%) 50%/32px 32px}
+body.panel .hint{color:var(--muted)}
+body.panel .toast{background:#fff;color:#000;border-radius:10px}
+/* gamble: player cards */
+body.panel .players{gap:14px}
+body.panel .pc{background:rgba(0,0,0,.25);border:0;border-top:4px solid var(--c);border-radius:16px;padding:16px}
+body.panel .pc-pfp{border:3px solid #fff;background:rgba(255,255,255,.08);color:#fff;font-family:Archivo,sans-serif;font-weight:900}
+body.panel .pc-money{font-family:Archivo,sans-serif;font-weight:900;font-size:42px;font-stretch:115%}
+body.panel .pc-net,body.panel .row2 .lbl{color:var(--muted)}
+body.panel .qbtns button{padding:10px 0}
+body.panel .seg{background:rgba(0,0,0,.25)}body.panel .seg button.on{background:#fff;color:#000}
+/* baccarat: hands */
+body.panel .col{background:rgba(0,0,0,.25);border-top:4px solid var(--sc);border-radius:16px;padding:16px}
+body.panel .col-head h2{font-family:Archivo,sans-serif;font-weight:900;font-stretch:120%;letter-spacing:-.4px;font-size:24px}
+body.panel .col-head .tot{font-family:Archivo,sans-serif;font-weight:900;font-size:38px}
+body.panel .suits .lbl{color:var(--muted)}
+body.panel .suits button{background:var(--tile);border:2px solid transparent}
+body.panel .suits button.on{border-color:#fff;background:var(--tile2)}
+body.panel .ranks button{background:var(--tile);font-size:17px;font-weight:900}
+body.panel .ranks button:hover{background:#fff;color:#000}
+body.panel .empty-hand{color:var(--muted)}
+body.panel .mini.down::after{color:var(--muted)}
+</style>
 </head>
 <body>
 <div id="stage"><div id="slots"></div></div>
@@ -340,7 +396,8 @@
     const st = state.settings;
     panel.innerHTML = `
       <div class="top">
-        <h1>GAMBLE <span>BOARD</span></h1>
+        <a class="backhome" href="/">← Home</a>
+        <div class="ttl"><img src="https://unavatar.io/twitch/akaoutlaw" alt=""><div><h1>Gamble Board <em class="wipt">ADMIN · WIP</em></h1><small>Players, money and headshots</small></div></div>
         <button id="undo">↶ Undo</button>
         <button id="resetAll" class="gold" title="Set everyone's money back to their starting value">Reset to start</button>
       </div>
