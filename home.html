@@ -82,8 +82,22 @@
       <span>Upload images and get a link for OBS, Discord or anywhere.</span>
       <div class="go">→</div>
     </a>
+    <a class="tool wip" href="/gamble?panel" data-admin hidden>
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 12h.01M18 12h.01"/></svg></div>
+      <b>Gamble Board <em class="wipt">ADMIN · WIP</em></b>
+      <span>Four players' money with headshots. Count it up, take it away.</span>
+      <div class="go">→</div>
+    </a>
+    <a class="tool wip" href="/baccarat?panel" data-admin hidden>
+      <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="11" height="16" rx="2"/><path d="M10 4.5 19.5 7a2 2 0 0 1 1.4 2.4L18 20"/></svg></div>
+      <b>Baccarat <em class="wipt">ADMIN · WIP</em></b>
+      <span>Deal Player and Banker hands, flip cards, show the winner.</span>
+      <div class="go">→</div>
+    </a>
   </div>
   <div class="links"><div class="who" id="who" hidden></div><a href="/__logout">Log out</a></div>
+<style>a.tool[hidden]{display:none}.wipt{font-style:normal;font-size:10px;letter-spacing:.08em;background:#ffd23f;color:#111;padding:2px 6px;border-radius:4px;vertical-align:middle;margin-left:6px}</style>
+<script>(function(){var M=window.__ME;if(M&&M.admin)document.querySelectorAll('[data-admin]').forEach(function(e){e.hidden=false});})();</script>
 <script>
 (function(){ var M=window.__ME, w=document.getElementById('who'); if(!M||M.id==='admin'||!w) return;
   w.innerHTML='<img alt=""><span>Signed in as <b></b></span><span class="tw"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M4.3 3 3 6.5v13.1h4.5V22h2.5l2.4-2.4h3.6l4.9-4.9V3H4.3zm14.9 10.9-2.8 2.8h-4.5L9.5 19.1v-2.4H5.8V4.6h13.4v9.3zm-2.8-5.7v4.9h-1.6V8.2h1.6zm-4.5 0v4.9h-1.6V8.2h1.6z"/></svg>Twitch</span>'+(M.admin?'<span class="adm">ADMIN</span>':'');

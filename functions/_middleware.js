@@ -392,6 +392,7 @@ export async function onRequest({ request, env, next }) {
     if (path === '/api/clip' || path.startsWith('/api/clip/')) return clipApi(request, url, env, path, me);
     if (isReplay && path !== '/api/upload') return toReplay(request, env, me);
     if (path.startsWith('/api/')) return imageApi(request, url, env, path, me);
+    if (/^\/(gamble|baccarat)(\.html)?$/.test(path) && !me.admin) return html(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0d11;color:#eee;font:800 18px Montserrat,system-ui,sans-serif"><div style="text-align:center">This tool isn't ready yet.<br><a href="/" style="color:#9aa;font-size:14px">← Home</a></div>`, 403);
     const app = host === 'cards.' + ROOT ? 'cards' : (path === '/sports' || path === '/sports.html') ? 'sports' : null;
     if (isHome && (path === '/' || path === '/index.html')) return withHead(await env.ASSETS.fetch(new Request(new URL('/home', url), request)), env, me, null);
     return withHead(await next(), env, me, app);
@@ -417,6 +418,10 @@ export async function onRequest({ request, env, next }) {
     return next();
   } else if (path === '/sports-overlay' || path === '/sports-overlay.html' || path === '/sports-overlay.css' || path === '/sports-engine.js' || path === '/sports-bugs.css' || path === '/sports-bugs.js' || path === '/relay.js') {
     // the scoreboard OBS overlay is public; its key picks the settings. Never let OBS/browsers keep an old copy.
+    const r = await next(); const h = new Headers(r.headers); h.set('cache-control', 'no-cache');
+    return new Response(r.body, { status: r.status, headers: h });
+  } else if (/^\/(gamble|baccarat)(\.html)?$/.test(path) && !url.searchParams.has('panel')) {
+    // work-in-progress overlays: the OBS overlay itself is public (shows nothing until the panel sends it something), the ?panel is admin only
     const r = await next(); const h = new Headers(r.headers); h.set('cache-control', 'no-cache');
     return new Response(r.body, { status: r.status, headers: h });
   } else if (path.startsWith('/espn/') && request.method === 'GET') {
