@@ -169,6 +169,7 @@ body.panel .mini.down::after{color:var(--muted)}
 <div id="panel"></div>
 <div class="toast" id="toast"></div>
 
+<script src="/relay.js"></script>
 <script>
 (() => {
   const KEY = 'akaGamble.v4';
@@ -205,6 +206,13 @@ body.panel .mini.down::after{color:var(--muted)}
   }
   let bc = null;
   try { bc = new BroadcastChannel(CHANNEL); } catch (e) {}
+  // live updates from anywhere (panel in Chrome, overlay in OBS): the panel publishes to the relay, the overlay listens with ?k=
+  const RK = (new URLSearchParams(location.search).get('k') || '').replace(/[^a-z0-9]/gi, '');
+  let PKEY = localStorage.getItem(KEY + '.relay');
+  if (!PKEY) { PKEY = Math.random().toString(36).slice(2, 12); localStorage.setItem(KEY + '.relay', PKEY); }
+  const TOPIC = 'akaoutlaw/' + CHANNEL + '/';
+  const relayPub = s => { try { if (window.Relay) Relay.pub(TOPIC + PKEY, s, { retain: true }); } catch (e) {} };
+
 
   const fmt = (v, cur) => {
     const r = Math.round(v);
@@ -359,12 +367,14 @@ body.panel .mini.down::after{color:var(--muted)}
 
     let lastJson = '';
     function sync(state, animate) {
+      if (!state) return; if ((state.ts || 0) < (sync.ts || 0)) return; sync.ts = state.ts || 0;
       const j = JSON.stringify(state);
       if (j === lastJson) return;
       lastJson = j;
       apply(state, animate);
     }
     sync(load(), false);
+    if (RK) { const go = () => window.Relay ? Relay.sub(TOPIC + RK, s => sync(s, true)) : setTimeout(go, 300); go(); }
     if (bc) bc.onmessage = e => sync(e.data, true);
     window.addEventListener('storage', e => { if (e.key === KEY) sync(load(), true); });
     setInterval(() => sync(load(), true), 1000);
@@ -378,7 +388,7 @@ body.panel .mini.down::after{color:var(--muted)}
   const toast = msg => { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1400); };
 
   function save() {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    state.ts = Date.now(); localStorage.setItem(KEY, JSON.stringify(state)); relayPub(state);
     if (bc) bc.postMessage(state);
     refreshMoney();
   }
@@ -389,7 +399,7 @@ body.panel .mini.down::after{color:var(--muted)}
     save();
   }
 
-  const overlayUrl = location.href.replace(/[?#].*$/, '');
+  const overlayUrl = location.href.replace(/[?#].*$/, '') + '?k=' + PKEY;
   const QUICK = [-1000, -500, -100, -50, 50, 100, 500, 1000];
 
   function render() {
@@ -499,6 +509,21 @@ body.panel .mini.down::after{color:var(--muted)}
       r.onerror = rej; r.readAsDataURL(file);
     });
   }
+  // put a resized headshot on the image host and use its link (falls back to the inline picture)
+  async function hostImage(dataUrl) {
+    try {
+      const blob = await (await fetch(dataUrl)).blob();
+      const r = await fetch('/api/upload', { method: 'POST', headers: { 'content-type': blob.type || 'image/webp', 'x-filename': 'gamble-headshot.webp' }, body: blob });
+      const j = await r.json(); if (r.ok && j.url) return j.url;
+    } catch (e) {}
+    return dataUrl;
+  }
+  // older inline headshots: move them to the image host once, so live updates stay small
+  setTimeout(async () => {
+    let changed = false;
+    for (const p of state.players) if (p.img && p.img.startsWith('data:')) { const u = await hostImage(p.img); if (u !== p.img) { p.img = u; changed = true; } }
+    if (changed) { save(); render(); }
+  }, 500);
   async function twitchPfp(user) {
     const r = await fetch('https://decapi.me/twitch/avatar/' + encodeURIComponent(user));
     const t = (await r.text()).trim();
@@ -559,7 +584,7 @@ body.panel .mini.down::after{color:var(--muted)}
   panel.addEventListener('change', async e => {
     const t = e.target, pc = t.closest('.pc');
     if (pc && t.dataset.k === 'file' && t.files[0]) {
-      try { state.players[+pc.dataset.i].img = await resizeImage(t.files[0]); save(); render(); }
+      try { state.players[+pc.dataset.i].img = await hostImage(await resizeImage(t.files[0])); save(); render(); }
       catch (_) { toast('Couldn\'t read that image'); }
     }
     if (pc && t.dataset.k === 'img') {

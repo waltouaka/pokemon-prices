@@ -184,6 +184,7 @@ body.panel .mini.down::after{color:var(--muted)}
 <div id="panel"></div>
 <div class="toast" id="toast"></div>
 
+<script src="/relay.js"></script>
 <script>
 (() => {
   const KEY = 'akaBaccarat.v1';
@@ -217,6 +218,13 @@ body.panel .mini.down::after{color:var(--muted)}
   }
   let bc = null;
   try { bc = new BroadcastChannel(CHANNEL); } catch (e) {}
+  // live updates from anywhere (panel in Chrome, overlay in OBS): the panel publishes to the relay, the overlay listens with ?k=
+  const RK = (new URLSearchParams(location.search).get('k') || '').replace(/[^a-z0-9]/gi, '');
+  let PKEY = localStorage.getItem(KEY + '.relay');
+  if (!PKEY) { PKEY = Math.random().toString(36).slice(2, 12); localStorage.setItem(KEY + '.relay', PKEY); }
+  const TOPIC = 'akaoutlaw/' + CHANNEL + '/';
+  const relayPub = s => { try { if (window.Relay) Relay.pub(TOPIC + PKEY, s, { retain: true }); } catch (e) {} };
+
 
   const val = r => r === 'A' ? 1 : (+r >= 2 && +r <= 9 ? +r : 0);
   const total = cards => cards.filter(c => c.up).reduce((t, c) => (t + val(c.r)) % 10, 0);
@@ -316,12 +324,14 @@ body.panel .mini.down::after{color:var(--muted)}
 
     let lastJson = '';
     function sync(st, animate) {
+      if (!st) return; if ((st.ts || 0) < (sync.ts || 0)) return; sync.ts = st.ts || 0;
       const j = JSON.stringify(st);
       if (j === lastJson) return;
       lastJson = j;
       apply(st, animate);
     }
     sync(load(), false);
+    if (RK) { const go = () => window.Relay ? Relay.sub(TOPIC + RK, s => sync(s, true)) : setTimeout(go, 300); go(); }
     if (bc) bc.onmessage = e => sync(e.data, true);
     window.addEventListener('storage', e => { if (e.key === KEY) sync(load(), true); });
     setInterval(() => sync(load(), true), 1000);
@@ -334,10 +344,10 @@ body.panel .mini.down::after{color:var(--muted)}
   const history = [];
   const panel = document.getElementById('panel');
   const toast = m => { const t = document.getElementById('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 1300); };
-  function save() { localStorage.setItem(KEY, JSON.stringify(st)); if (bc) bc.postMessage(st); render(); }
+  function save() { st.ts = Date.now(); localStorage.setItem(KEY, JSON.stringify(st)); relayPub(st); if (bc) bc.postMessage(st); render(); }
   function snap() { history.push(JSON.stringify({ hand:st.hand, player:st.player, banker:st.banker, result:st.result })); if (history.length > 60) history.shift(); }
 
-  const overlayUrl = location.href.replace(/[?#].*$/, '');
+  const overlayUrl = location.href.replace(/[?#].*$/, '') + '?k=' + PKEY;
 
   function miniCard(c, side, i) {
     const ink = RED[c.s] ? '#d61f2c' : '#111';
@@ -422,7 +432,7 @@ body.panel .mini.down::after{color:var(--muted)}
     if (b.id === 'copy') { const u = document.getElementById('ourl'); u.select(); try { await navigator.clipboard.writeText(u.value); } catch (_) { document.execCommand('copy'); } return toast('Copied'); }
   });
   panel.addEventListener('input', e => {
-    if (e.target.dataset.s === 'scale') { st.settings.scale = +e.target.value; document.getElementById('scv').textContent = Math.round(e.target.value * 100) + '%'; localStorage.setItem(KEY, JSON.stringify(st)); if (bc) bc.postMessage(st); }
+    if (e.target.dataset.s === 'scale') { st.settings.scale = +e.target.value; document.getElementById('scv').textContent = Math.round(e.target.value * 100) + '%'; st.ts = Date.now(); localStorage.setItem(KEY, JSON.stringify(st)); relayPub(st); if (bc) bc.postMessage(st); }
   });
   panel.addEventListener('change', e => {
     const s = e.target.dataset.s;
