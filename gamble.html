@@ -170,40 +170,6 @@ body.panel .ranks button:hover{background:#fff;color:#000}
 body.panel .empty-hand{color:var(--muted)}
 body.panel .mini.down::after{color:var(--muted)}
 </style>
-
-<style>
-/* ===== control panel: 4 cards, cleaner ===== */
-body.panel #panel{max-width:1320px}
-body.panel .layout{display:flex;flex-direction:column;gap:16px}
-body.panel .side{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
-body.panel .side details{margin-top:0}
-body.panel .players{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-body.panel .pc{border:0;border-radius:20px;padding:18px 16px 14px;gap:12px;background:rgba(0,0,0,.28)}
-body.panel .pc-head{gap:10px}
-body.panel .pc-pfp{width:54px;height:54px;border:3px solid var(--c);box-shadow:0 0 0 3px rgba(0,0,0,.3)}
-body.panel .pc-head input[data-k=name]{font-size:17px;font-weight:900;background:transparent;border-color:transparent;padding:8px 6px}
-body.panel .pc-head input[data-k=name]:hover,body.panel .pc-head input[data-k=name]:focus{background:rgba(0,0,0,.3);border-color:var(--line)}
-body.panel .pc-head input[type=color]{width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;overflow:hidden}
-body.panel .pc-head input[type=color]::-webkit-color-swatch-wrapper{padding:0}
-body.panel .pc-head input[type=color]::-webkit-color-swatch{border:2px solid rgba(255,255,255,.6);border-radius:50%}
-body.panel .pc-money{font-size:46px;line-height:1;padding:6px 0 0;letter-spacing:-1px}
-body.panel .pc-net{margin:0;font-size:12px}
-body.panel .qbtns{gap:5px}
-body.panel .qbtns button{padding:9px 0;font-size:13px;border-radius:9px}
-body.panel button.plus{background:rgba(34,197,94,.14);color:#86efac}
-body.panel button.plus:hover{background:#16a34a;color:#fff}
-body.panel button.minus{background:rgba(239,68,68,.13);color:#fca5a5}
-body.panel button.minus:hover{background:#dc2626;color:#fff}
-body.panel .custom{gap:5px}
-body.panel .custom input{font-size:16px}
-body.panel .custom button{width:42px;padding:0}
-body.panel details.more{background:none;padding:0;margin:0;border-top:1px solid var(--line);padding-top:10px}
-body.panel details.more summary{font-size:12px;font-weight:800;color:var(--muted)}
-body.panel details.more[open]{display:flex;flex-direction:column;gap:6px}
-body.panel details.more[open] summary{margin-bottom:4px}
-@media (max-width:1100px){body.panel .players{grid-template-columns:1fr 1fr}body.panel .side{grid-template-columns:1fr}}
-@media (max-width:600px){body.panel .players{grid-template-columns:1fr}}
-</style>
 </head>
 <body>
 <div id="stage"><div id="slots"></div></div>
@@ -473,7 +439,6 @@ body.panel details.more[open] summary{margin-bottom:4px}
 
   const overlayUrl = location.href.replace(/[?#].*$/, '') + '?k=' + PKEY;
   const QUICK = [-1000, -500, -100, -50, 50, 100, 500, 1000];
-  let SEL = +(localStorage.getItem(KEY + '.sel') || 0) || 0;
 
   function render() {
     const st = state.settings;
@@ -484,13 +449,13 @@ body.panel details.more[open] summary{margin-bottom:4px}
         <button id="undo">↶ Undo</button>
         <button id="resetAll" class="gold" title="Set everyone's money back to their starting value">Reset to start</button>
       </div>
-      <div class="layout"><div class="players">
+      <div class="players">
         ${state.players.map((p, i) => `
           <div class="pc" style="--c:${esc(p.color)}" data-i="${i}">
             <div class="pc-head">
               <label class="pc-pfp" title="Upload headshot">${p.img ? `<img src="${esc(p.img)}">` : esc(initials(p.name))}<input type="file" accept="image/*" hidden data-k="file"></label>
-              <input data-k="name" value="${esc(p.name)}" placeholder="Name" aria-label="Name">
-              <input type="color" data-k="color" value="${esc(p.color)}" aria-label="Color">
+              <input data-k="name" value="${esc(p.name)}" placeholder="Name">
+              <input type="color" data-k="color" value="${esc(p.color)}">
             </div>
             <div class="pc-money" data-k="money"></div>
             <div class="pc-net" data-k="net"></div>
@@ -498,19 +463,24 @@ body.panel details.more[open] summary{margin-bottom:4px}
               ${QUICK.map(q => `<button class="${q > 0 ? 'plus' : 'minus'}" data-q="${q}">${q > 0 ? '+' : '−'}${Math.abs(q)}</button>`).join('')}
             </div>
             <div class="custom">
-              <input type="number" inputmode="numeric" placeholder="Amount" data-k="amt" aria-label="Amount">
-              <button class="plus" data-act="add" aria-label="Add">+</button>
-              <button class="minus" data-act="sub" aria-label="Remove">−</button>
-              <button data-act="set" title="Set exact amount" aria-label="Set exact amount">=</button>
+              <input type="number" inputmode="numeric" placeholder="Amount" data-k="amt">
+              <button class="plus" data-act="add" title="Add">+</button>
+              <button class="minus" data-act="sub" title="Remove">−</button>
+              <button data-act="set" title="Set exact amount">=</button>
             </div>
-            <details class="more">
-              <summary>Start value & headshot</summary>
-              <div class="row2"><span class="lbl">Start</span><input type="number" data-k="start" value="${+p.start || 0}" aria-label="Starting value"><button class="small" data-act="tostart">Reset</button></div>
-              <div class="row2"><input data-k="img" placeholder="Image URL or Twitch name" value="${p.img && !p.img.startsWith('data:') ? esc(p.img) : ''}" aria-label="Image"><button class="small" data-act="twitch">Twitch pfp</button><button class="small" data-act="clearimg" aria-label="Remove image">✕</button></div>
-            </details>
+            <div class="row2">
+              <span class="lbl">Start</span>
+              <input type="number" data-k="start" value="${+p.start || 0}">
+              <button class="small" data-act="tostart" title="Set money back to starting value">Reset</button>
+            </div>
+            <div class="row2">
+              <input data-k="img" placeholder="Image URL or Twitch username" value="${p.img && !p.img.startsWith('data:') ? esc(p.img) : ''}">
+              <button class="small" data-act="twitch" title="Grab Twitch profile picture">Twitch pfp</button>
+              <button class="small" data-act="clearimg" title="Remove image">✕</button>
+            </div>
           </div>`).join('')}
       </div>
-      <aside class="side">
+
       <details open>
         <summary>Live preview & OBS link</summary>
         <div class="preview-wrap" id="pw"><iframe id="pv" src="${esc(overlayUrl)}"></iframe></div>
@@ -550,26 +520,18 @@ body.panel details.more[open] summary{margin-bottom:4px}
           <label>Currency symbol <input data-s="currency" value="${esc(st.currency)}" maxlength="3"></label>
           <label class="chk"><input type="checkbox" data-s="sort" ${st.sort?'checked':''}> Auto-sort by money (cards swap places)</label>
         </div>
-      </details>
-      </aside></div>`;
+      </details>`;
     refreshMoney();
     fitPreview();
   }
 
   function refreshMoney() {
     const cur = state.settings.currency;
-    state.players.forEach((p, i) => {
-      const v = +p.money || 0, net = v - (+p.start || 0);
-      const m = panel.querySelector(`[data-m="${i}"]`), n = panel.querySelector(`[data-n="${i}"]`);
-      if (m) m.textContent = money(v, cur);
-      if (n) { n.textContent = net === 0 ? 'even' : (net > 0 ? '+' : '−') + money(Math.abs(net), cur); n.className = net > 0 ? 'up' : net < 0 ? 'down' : ''; }
-    });
     panel.querySelectorAll('.pc').forEach(pc => {
       const p = state.players[+pc.dataset.i], v = +p.money || 0, net = v - (+p.start || 0);
       const el = pc.querySelector('[data-k=money]');
       el.textContent = money(v, cur);
       el.classList.toggle('neg', v < 0);
-      el.style.color = net > 0 ? '#86efac' : net < 0 ? '#fca5a5' : '';
       const n = pc.querySelector('[data-k=net]');
       n.textContent = net === 0 ? 'Even with start' : (net > 0 ? '+' : '−') + money(Math.abs(net), cur) + ' from start';
       n.style.color = net > 0 ? '#5dff8f' : net < 0 ? '#ff6b6b' : '#888';
@@ -627,12 +589,6 @@ body.panel details.more[open] summary{margin-bottom:4px}
     if (b.id === 'undo') { const h = history.pop(); if (!h) return toast('Nothing to undo'); h.forEach(([m, s], i) => { state.players[i].money = m; state.players[i].start = s; }); save(); render(); return toast('Undone'); }
     if (b.id === 'resetAll') { snapshot(); state.players.forEach(p => p.money = +p.start || 0); save(); return toast('Back to starting values'); }
     if (b.id === 'copy') { const u = document.getElementById('ourl'); u.select(); try { await navigator.clipboard.writeText(u.value); } catch (_) { document.execCommand('copy'); } return toast('Copied'); }
-    if (b.dataset.pick) { SEL = +b.dataset.pick; localStorage.setItem(KEY + '.sel', SEL); render(); return; }
-    if (b.dataset.key) {
-      const a = panel.querySelector('[data-k=amt]'); if (!a) return;
-      a.value = b.dataset.key === '⌫' ? a.value.slice(0, -1) : (a.value + b.dataset.key).replace(/^0+(?=\d)/, '');
-      return;
-    }
     const pc = b.closest('.pc'); if (!pc) return;
     const i = +pc.dataset.i, p = state.players[i];
     if (b.dataset.q) return changeMoney(i, m => m + +b.dataset.q);
@@ -656,12 +612,6 @@ body.panel details.more[open] summary{margin-bottom:4px}
     }
   });
 
-  // keys 1-4 pick a player (when you're not typing in a box)
-  document.addEventListener('keydown', e => {
-    if (/^[1-4]$/.test(e.key) && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName || '')) {
-      const b = panel.querySelector(`[data-pick="${+e.key - 1}"]`); if (b) b.click();
-    }
-  });
   panel.addEventListener('keydown', e => {
     if (e.key === 'Enter' && e.target.dataset.k === 'amt') {
       e.preventDefault();
