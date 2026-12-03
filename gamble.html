@@ -22,6 +22,16 @@
   #slots.l-joined { flex-direction:column; gap:0; border-radius:18px; overflow:hidden; box-shadow:0 10px 24px rgba(0,0,0,.55); }
   #slots.l-joined .slot { border-radius:0; box-shadow:inset 0 0 0 1px rgba(255,255,255,.04); }
   #slots.l-joined .slot + .slot { border-top:1px solid rgba(255,255,255,.08); }
+  #slots.l-joinrow { gap:0; border-radius:18px; overflow:hidden; box-shadow:0 10px 24px rgba(0,0,0,.55); }
+  #slots.l-joinrow .slot { border-radius:0; box-shadow:inset 0 0 0 1px rgba(255,255,255,.04); }
+  #slots.l-joinrow .slot + .slot { border-left:1px solid rgba(255,255,255,.08); }
+  /* 4 corners: one player in each corner of the screen (position and auto-sort don't apply) */
+  #slots.l-corners { position:fixed; inset:0; display:block; }
+  #slots.l-corners .slot { position:absolute; transform:scale(var(--sc,1)); }
+  #slots.l-corners .slot:nth-child(1) { left:36px; top:30px; transform-origin:left top; }
+  #slots.l-corners .slot:nth-child(2) { right:36px; top:30px; transform-origin:right top; }
+  #slots.l-corners .slot:nth-child(3) { left:36px; bottom:30px; transform-origin:left bottom; }
+  #slots.l-corners .slot:nth-child(4) { right:36px; bottom:30px; transform-origin:right bottom; }
   #slots.l-grid { display:grid; grid-template-columns:repeat(2, 420px); gap:14px; }
   .slot {
     position:relative; overflow:hidden; width:420px; height:140px; display:flex; align-items:center; gap:18px; padding:0 22px 0 16px;
@@ -350,7 +360,7 @@ body.panel .mini.down::after{color:var(--muted)}
       document.body.style.setProperty('--wmoney', F[2]);
       document.body.style.setProperty('--subsize', (+st.subSize || 14) + 'px');
       const slotsEl = document.getElementById('slots');
-      slotsEl.className = { stack: 'l-stack', joined: 'l-joined', grid: 'l-grid' }[st.layout] || '';
+      slotsEl.className = { stack: 'l-stack', joined: 'l-joined', grid: 'l-grid', joinrow: 'l-joinrow', corners: 'l-corners' }[st.layout] || '';
       if (lastFont !== null && lastFont !== st.font + st.layout) {
         // new font or layout: re-fit every number once the font has loaded
         document.fonts.ready.then(() => slots.forEach(s => { if (s.shown !== null) { fitMoney(s, [s.target ?? s.shown]); drawMoney(s, s.shown); } }));
@@ -362,7 +372,9 @@ body.panel .mini.down::after{color:var(--muted)}
       stage.classList.toggle('hide', st.show === false);
       stage.style.alignItems = ay;
       marquee.style.transformOrigin = `${jx === 'flex-start' ? 'left' : jx === 'flex-end' ? 'right' : 'center'} ${ay === 'flex-start' ? 'top' : ay === 'flex-end' ? 'bottom' : 'center'}`;
-      marquee.style.transform = `scale(${+st.scale || 1})`;
+      const corners = st.layout === 'corners';
+      marquee.style.transform = corners ? '' : `scale(${+st.scale || 1})`;
+      marquee.style.setProperty('--sc', +st.scale || 1);
 
       const vals = state.players.map(p => +p.money || 0);
       const order = [0,1,2,3].sort((a, b) => vals[b] - vals[a] || a - b);
@@ -414,7 +426,7 @@ body.panel .mini.down::after{color:var(--muted)}
         s.el.classList.toggle('busted', v <= 0);
       });
 
-      if (st.sort) {
+      if (st.sort && st.layout !== 'corners') {
         if (animate) flipOrder(order); else order.forEach((idx, pos) => { slots[idx].el.style.order = pos; });
       } else {
         slots.forEach((s, i) => { s.el.style.order = i; });
@@ -543,7 +555,7 @@ body.panel .mini.down::after{color:var(--muted)}
             </select></label>
           <label>Layout
             <select data-s="layout">
-              ${[['row','Side by side'],['stack','Stacked'],['joined','Stacked together (one block)'],['grid','2 × 2 grid']].map(([v,l]) => `<option value="${v}" ${(st.layout||'row')===v?'selected':''}>${l}</option>`).join('')}
+              ${[['row','Side by side'],['joinrow','Side by side together (one block)'],['stack','Stacked'],['joined','Stacked together (one block)'],['grid','2 × 2 grid'],['corners','4 corners']].map(([v,l]) => `<option value="${v}" ${(st.layout||'row')===v?'selected':''}>${l}</option>`).join('')}
             </select></label>
           <label>Currency symbol <input data-s="currency" value="${esc(st.currency)}" maxlength="3"></label>
           <label class="chk"><input type="checkbox" data-s="sort" ${st.sort?'checked':''}> Auto-sort by money (cards swap places)</label>
