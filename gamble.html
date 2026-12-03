@@ -35,6 +35,7 @@
   .name { max-width:100%; font-family:var(--fname,'Anton'),Impact,sans-serif; font-size:31px; letter-spacing:1.5px; line-height:1.05; text-transform:uppercase; color:#fff; text-shadow:0 3px 0 #000; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .money { display:inline-block; transform-origin:left center; font-family:var(--fmoney,'Montserrat'),'Arial Black',sans-serif; font-weight:var(--wmoney,900); font-size:60px; line-height:1; letter-spacing:-1.5px; color:#fff; text-shadow:0 4px 0 #000; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .money .cur { margin-right:1px; }
+  .money.up { color:#4ade80; } .money.down { color:#f87171; }
   .sub { display:flex; gap:7px; font-weight:900; font-size:var(--subsize,14px); letter-spacing:.6px; text-transform:uppercase; white-space:nowrap; line-height:1; color:#8a8a8a; }
   .sub .startv { color:#d4d4d4; }
   .net.pos { color:#4ade80; } .net.neg { color:#f87171; } .net.zero { color:#8a8a8a; }
@@ -193,7 +194,7 @@ body.panel .mini.down::after{color:var(--muted)}
     settings: {
       scale:1, sort:false,
       anchor:'top-center', startPos:'below', showNet:true, startLabel:'Start',
-      currency:'$', bigWin:5000, coins:true, font:'classic', layout:'row', subSize:14,
+      currency:'$', bigWin:5000, coins:true, font:'classic', layout:'row', subSize:14, colorMoney:true,
     },
   };
 
@@ -368,6 +369,8 @@ body.panel .mini.down::after{color:var(--muted)}
         s.net.classList.toggle('hidden', !st.showNet);
         s.net.className = 'net ' + (net > 0 ? 'pos' : net < 0 ? 'neg' : 'zero') + (st.showNet ? '' : ' hidden');
         s.net.textContent = net === 0 ? 'Even' : (net > 0 ? '+' : '−') + money(Math.abs(net), cur);
+        s.money.classList.toggle('up', st.colorMoney !== false && net > 0);
+        s.money.classList.toggle('down', st.colorMoney !== false && net < 0);
         // the start / up-down line shrinks to fit the card when it's set big
         s.sub.style.fontSize = '';
         const subAvail = s.info.clientWidth - 2;
@@ -490,6 +493,7 @@ body.panel .mini.down::after{color:var(--muted)}
             <input type="range" min="10" max="30" step="1" value="${st.subSize || 14}" data-s="subSize"></label>
           <label>Starting value label <input data-s="startLabel" value="${esc(st.startLabel)}" maxlength="12" placeholder="Start / Buy-in"></label>
           <label class="chk"><input type="checkbox" data-s="showNet" ${st.showNet?'checked':''}> Show up/down from start (+ / −)</label>
+          <label class="chk"><input type="checkbox" data-s="colorMoney" ${st.colorMoney !== false?'checked':''}> Money turns green when up, red when down</label>
           <label>Position on screen
             <select data-s="anchor">
               ${['top-left','top-center','top-right','center-left','center','center-right','bottom-left','bottom-center','bottom-right'].map(v => `<option value="${v}" ${st.anchor===v?'selected':''}>${v.replace('-', ' ')}</option>`).join('')}
