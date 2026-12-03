@@ -227,6 +227,12 @@ const twitchOn = env => !!(env.TWITCH_CLIENT_SECRET && clientId(env));
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const b64uStr = str => b64u(new TextEncoder().encode(str));
 const unb64u = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
+// shared control links for the work-in-progress boards: ?panel&k=<relay key>&ck=<signature of that key>
+async function ctlSig(env, app, k) { return (await hmac(env, 'ctl:' + app + ':' + k)).slice(0, 22); }
+async function ctlOk(env, path, url) {
+  const app = path.replace(/^\/|\.html$/g, ''), k = url.searchParams.get('k') || '', ck = url.searchParams.get('ck') || '';
+  return !!(k && ck && /^[a-z0-9]{6,40}$/i.test(k) && ck === await ctlSig(env, app, k));
+}
 async function hmac(env, data) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode('sess:' + String(env.TWITCH_CLIENT_SECRET).trim()), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return b64u(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(data)));
@@ -391,6 +397,12 @@ export async function onRequest({ request, env, next }) {
     if (path === '/api/sb-config' && request.method === 'POST') return sbConfigPut(request, url, env, me);
     if (path === '/api/clip' || path.startsWith('/api/clip/')) return clipApi(request, url, env, path, me);
     if (isReplay && path !== '/api/upload') return toReplay(request, env, me);
+    if (path === '/api/ctl-link') {
+      if (!me.admin) return json({ error: 'Admin only' }, 403);
+      const app = url.searchParams.get('app'), k = url.searchParams.get('k') || '';
+      if (!/^(gamble|baccarat)$/.test(app || '') || !/^[a-z0-9]{6,40}$/i.test(k)) return json({ error: 'Bad request' }, 400);
+      return json({ ck: await ctlSig(env, app, k) });
+    }
     if (path.startsWith('/api/')) return imageApi(request, url, env, path, me);
     if (/^\/(gamble|baccarat)(\.html)?$/.test(path) && !me.admin) return html(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0d11;color:#eee;font:800 18px Montserrat,system-ui,sans-serif"><div style="text-align:center">This tool isn't ready yet.<br><a href="/" style="color:#9aa;font-size:14px">← Home</a></div>`, 403);
     const app = host === 'cards.' + ROOT ? 'cards' : (path === '/sports' || path === '/sports.html') ? 'sports' : null;
@@ -420,7 +432,7 @@ export async function onRequest({ request, env, next }) {
     // the scoreboard OBS overlay is public; its key picks the settings. Never let OBS/browsers keep an old copy.
     const r = await next(); const h = new Headers(r.headers); h.set('cache-control', 'no-cache');
     return new Response(r.body, { status: r.status, headers: h });
-  } else if (/^\/(gamble|baccarat)(\.html)?$/.test(path) && !url.searchParams.has('panel')) {
+  } else if (/^\/(gamble|baccarat)(\.html)?$/.test(path) && (!url.searchParams.has('panel') || await ctlOk(env, path, url))) {
     // work-in-progress overlays: the OBS overlay itself is public (shows nothing until the panel sends it something), the ?panel is admin only
     const r = await next(); const h = new Headers(r.headers); h.set('cache-control', 'no-cache');
     return new Response(r.body, { status: r.status, headers: h });
