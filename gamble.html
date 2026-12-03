@@ -267,10 +267,17 @@ body.panel .mini.down::after{color:var(--muted)}
     function fitMoney(s, values) {
       // size the number so the widest value it will show fits the card
       s.money.style.fontSize = BASE_PX + 'px';
-      const avail = s.info.clientWidth - 4;
+      const avail = s.info.clientWidth - 12;   // room for the text shadow / wide fonts
       let widest = 0;
       values.forEach(v => { drawMoney(s, v); widest = Math.max(widest, s.money.scrollWidth); });
-      if (widest > avail) s.money.style.fontSize = Math.floor(BASE_PX * avail / widest) + 'px';
+      let px = widest > avail ? Math.floor(BASE_PX * avail / widest) : BASE_PX;
+      // fonts don't scale perfectly: shrink a bit more until the biggest value really fits
+      for (let n = 0; n < 12; n++) {
+        s.money.style.fontSize = px + 'px';
+        let w = 0; values.forEach(v => { drawMoney(s, v); w = Math.max(w, s.money.scrollWidth); });
+        if (w <= avail || px <= 18) break;
+        px -= 2;
+      }
     }
     const ease = t => 1 - Math.pow(1 - t, 3);
     function tween(s, to) {
@@ -331,6 +338,10 @@ body.panel .mini.down::after{color:var(--muted)}
       russo: ['Russo One', 'Russo One', 400], bungee: ['Bungee', 'Bungee', 400],
     };
     let lastFont = null;
+    // re-fit every number once web fonts finish loading (OBS loads the page before the font arrives) and when the size changes
+    const refitAll = () => slots.forEach(s => { if (s.shown !== null) { fitMoney(s, [s.target ?? s.shown]); drawMoney(s, s.shown); } });
+    if (document.fonts) { document.fonts.ready.then(refitAll); document.fonts.addEventListener('loadingdone', refitAll); }
+    window.addEventListener('resize', refitAll);
     function apply(state, animate) {
       const st = state.settings;
       const F = FONTS[st.font] || FONTS.classic;
