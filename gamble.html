@@ -5,7 +5,7 @@
 <title>akaoutlaw · Gamble Board</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@600;700;800;900&family=Bebas+Neue&family=Oswald:wght@500;700&family=Archivo+Black&family=Teko:wght@500;700&family=Barlow+Condensed:wght@700;900&family=Russo+One&family=Bungee&display=swap" rel="stylesheet">
 <style>
   * { box-sizing:border-box; }
   html,body { margin:0; padding:0; }
@@ -15,6 +15,12 @@
   body.overlay #panel { display:none; }
   #stage { position:fixed; inset:0; display:flex; padding:30px 36px; pointer-events:none; }
   #slots { display:flex; gap:18px; }
+  /* layouts: side by side (default), stacked, stacked together (one joined block), 2 x 2 */
+  #slots.l-stack { flex-direction:column; gap:12px; }
+  #slots.l-joined { flex-direction:column; gap:0; border-radius:18px; overflow:hidden; box-shadow:0 10px 24px rgba(0,0,0,.55); }
+  #slots.l-joined .slot { border-radius:0; box-shadow:inset 0 0 0 1px rgba(255,255,255,.04); }
+  #slots.l-joined .slot + .slot { border-top:1px solid rgba(255,255,255,.08); }
+  #slots.l-grid { display:grid; grid-template-columns:repeat(2, 420px); gap:14px; }
   .slot {
     position:relative; overflow:hidden; width:420px; height:140px; display:flex; align-items:center; gap:18px; padding:0 22px 0 16px;
     border-radius:18px; box-shadow:0 10px 24px rgba(0,0,0,.55), inset 0 0 0 2px rgba(255,255,255,.06);
@@ -26,8 +32,8 @@
   .pfp-in { width:100%; height:100%; display:flex; align-items:center; justify-content:center; font:400 36px 'Anton',Impact,sans-serif; color:#fff; }
   .pfp-in img { width:100%; height:100%; object-fit:cover; display:block; }
   .info { min-width:0; flex:1; overflow:hidden; display:flex; flex-direction:column; align-items:flex-start; }
-  .name { max-width:100%; font-family:'Anton',Impact,sans-serif; font-size:31px; letter-spacing:1.5px; line-height:1.05; text-transform:uppercase; color:#fff; text-shadow:0 3px 0 #000; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .money { display:inline-block; transform-origin:left center; font-weight:900; font-size:60px; line-height:1; letter-spacing:-1.5px; color:#fff; text-shadow:0 4px 0 #000; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .name { max-width:100%; font-family:var(--fname,'Anton'),Impact,sans-serif; font-size:31px; letter-spacing:1.5px; line-height:1.05; text-transform:uppercase; color:#fff; text-shadow:0 3px 0 #000; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .money { display:inline-block; transform-origin:left center; font-family:var(--fmoney,'Montserrat'),'Arial Black',sans-serif; font-weight:var(--wmoney,900); font-size:60px; line-height:1; letter-spacing:-1.5px; color:#fff; text-shadow:0 4px 0 #000; white-space:nowrap; font-variant-numeric:tabular-nums; }
   .money .cur { margin-right:1px; }
   .sub { display:flex; gap:7px; font-weight:900; font-size:14px; letter-spacing:.6px; text-transform:uppercase; white-space:nowrap; line-height:1; color:#8a8a8a; }
   .sub .startv { color:#d4d4d4; }
@@ -187,7 +193,7 @@ body.panel .mini.down::after{color:var(--muted)}
     settings: {
       scale:1, sort:false,
       anchor:'top-center', startPos:'below', showNet:true, startLabel:'Start',
-      currency:'$', bigWin:5000, coins:true,
+      currency:'$', bigWin:5000, coins:true, font:'classic', layout:'row',
     },
   };
 
@@ -311,8 +317,26 @@ body.panel .mini.down::after{color:var(--muted)}
       });
     }
 
+    // name font / money font / money weight for each font choice
+    const FONTS = {
+      classic: ['Anton', 'Montserrat', 900], bebas: ['Bebas Neue', 'Bebas Neue', 400], oswald: ['Oswald', 'Oswald', 700],
+      archivo: ['Archivo Black', 'Archivo Black', 400], teko: ['Teko', 'Teko', 700], barlow: ['Barlow Condensed', 'Barlow Condensed', 900],
+      russo: ['Russo One', 'Russo One', 400], bungee: ['Bungee', 'Bungee', 400],
+    };
+    let lastFont = null;
     function apply(state, animate) {
       const st = state.settings;
+      const F = FONTS[st.font] || FONTS.classic;
+      document.body.style.setProperty('--fname', `'${F[0]}'`);
+      document.body.style.setProperty('--fmoney', `'${F[1]}'`);
+      document.body.style.setProperty('--wmoney', F[2]);
+      const slotsEl = document.getElementById('slots');
+      slotsEl.className = { stack: 'l-stack', joined: 'l-joined', grid: 'l-grid' }[st.layout] || '';
+      if (lastFont !== null && lastFont !== st.font + st.layout) {
+        // new font or layout: re-fit every number once the font has loaded
+        document.fonts.ready.then(() => slots.forEach(s => { if (s.shown !== null) { fitMoney(s, [s.target ?? s.shown]); drawMoney(s, s.shown); } }));
+      }
+      lastFont = st.font + st.layout;
       cur = st.currency ?? '$';
       const [jx, ay] = ANCHORS[st.anchor] || ANCHORS['bottom-center'];
       stage.style.justifyContent = jx;
@@ -465,6 +489,14 @@ body.panel .mini.down::after{color:var(--muted)}
             </select></label>
           <label><span>Size: <span id="scv">${Math.round(st.scale*100)}%</span></span>
             <input type="range" min="0.4" max="1.6" step="0.05" value="${st.scale}" data-s="scale"></label>
+          <label>Font
+            <select data-s="font">
+              ${[['classic','Classic (Anton + Montserrat)'],['bebas','Bebas Neue'],['oswald','Oswald'],['archivo','Archivo Black'],['teko','Teko'],['barlow','Barlow Condensed'],['russo','Russo One'],['bungee','Bungee']].map(([v,l]) => `<option value="${v}" ${(st.font||'classic')===v?'selected':''}>${l}</option>`).join('')}
+            </select></label>
+          <label>Layout
+            <select data-s="layout">
+              ${[['row','Side by side'],['stack','Stacked'],['joined','Stacked together (one block)'],['grid','2 × 2 grid']].map(([v,l]) => `<option value="${v}" ${(st.layout||'row')===v?'selected':''}>${l}</option>`).join('')}
+            </select></label>
           <label>Currency symbol <input data-s="currency" value="${esc(st.currency)}" maxlength="3"></label>
           <label class="chk"><input type="checkbox" data-s="sort" ${st.sort?'checked':''}> Auto-sort by money (cards swap places)</label>
         </div>
