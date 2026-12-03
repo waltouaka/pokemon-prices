@@ -172,53 +172,37 @@ body.panel .mini.down::after{color:var(--muted)}
 </style>
 
 <style>
-/* ===== control panel v3: pick a player on top, one big money desk below ===== */
-body.panel #panel{max-width:1500px}
-body.panel .layout{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:18px;align-items:start}
-body.panel .side{position:sticky;top:14px;display:flex;flex-direction:column;gap:14px}
+/* ===== control panel: 4 cards, cleaner ===== */
+body.panel #panel{max-width:1320px}
+body.panel .layout{display:flex;flex-direction:column;gap:16px}
+body.panel .side{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
 body.panel .side details{margin-top:0}
-body.panel .side .settings{grid-template-columns:minmax(0,1fr)}body.panel .side .settings label{min-width:0}
-body.panel .side .settings select,body.panel .side .settings input:not([type=checkbox]){width:100%;box-sizing:border-box}
-body.panel .v3{display:flex;flex-direction:column;gap:14px}
-body.panel .ptabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
-body.panel .ptab{position:relative;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:rgba(0,0,0,.28);text-align:left;border:2px solid transparent}
-body.panel .ptab:hover{background:rgba(0,0,0,.4)}
-body.panel .ptab.on{background:#fff;color:#111;border-color:var(--c)}
-body.panel .ptab-pfp{width:52px;height:52px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:rgba(255,255,255,.1);box-shadow:0 0 0 3px var(--c);font-weight:900;font-size:18px}
-body.panel .ptab.on .ptab-pfp{background:#eee}
-body.panel .ptab-pfp img{width:100%;height:100%;object-fit:cover}
-body.panel .ptab-txt{display:flex;flex-direction:column;min-width:0;line-height:1.15}
-body.panel .ptab-txt b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-body.panel .ptab-m{font-size:22px;font-weight:900;font-variant-numeric:tabular-nums}
-body.panel .ptab-txt i{font-style:normal;font-size:12px;font-weight:800;color:var(--muted)}
-body.panel .ptab-txt i.up{color:#4ade80}body.panel .ptab-txt i.down{color:#f87171}
-body.panel .ptab.on .ptab-txt i{color:#555}body.panel .ptab.on .ptab-txt i.up{color:#15803d}body.panel .ptab.on .ptab-txt i.down{color:#b91c1c}
-body.panel .ptab kbd{position:absolute;top:8px;right:10px;font:800 11px Archivo,sans-serif;opacity:.45}
-body.panel .pc.focus{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 170px;grid-template-areas:"who who who" "bank pad chips";gap:18px;padding:20px;border-radius:20px;border:0;background:rgba(0,0,0,.3)}
-body.panel .who{grid-area:who;display:flex;gap:16px;align-items:center;padding-bottom:16px;border-bottom:1px solid var(--line)}
-body.panel .pc-pfp.big{width:84px;height:84px;border:4px solid var(--c);font-size:30px}
-body.panel .who-f{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px}
-body.panel .who-f .pc-head{grid-column:1/-1}
-body.panel .who-f .pc-head input[data-k=name]{font-size:22px;font-weight:900}
-body.panel .bank{grid-area:bank;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:18px;border-radius:16px;background:linear-gradient(160deg,color-mix(in srgb,var(--c) 30%,transparent),rgba(0,0,0,.2))}
-body.panel .bank .pc-money{font-size:64px;line-height:1;text-align:left;padding:0}
-body.panel .bank .pc-net{text-align:left;margin:0;font-size:15px}
-body.panel .pad{grid-area:pad;display:flex;flex-direction:column;gap:8px}
-body.panel .amt{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.35);border-radius:12px;padding:0 14px;border:1px solid var(--line)}
-body.panel .amt .cur{font-size:28px;font-weight:900;color:var(--muted)}
-body.panel .amt input{flex:1;border:0;background:transparent;font-size:34px;font-weight:900;padding:10px 0;font-variant-numeric:tabular-nums}
-body.panel .keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-body.panel .keys button{padding:12px 0;font-size:20px;font-weight:900}
-body.panel .acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-body.panel .acts .won{background:#16a34a;color:#fff;font-size:18px;font-weight:900;padding:14px 0}
-body.panel .acts .lost{background:#dc2626;color:#fff;font-size:18px;font-weight:900;padding:14px 0}
-body.panel .acts .won:hover{background:#15803d}body.panel .acts .lost:hover{background:#b91c1c}
-body.panel .acts .setto{grid-column:1/-1;font-size:13px}
-body.panel .chips{grid-area:chips;display:grid;grid-template-columns:1fr 1fr;gap:6px;align-content:start}
-body.panel .chips .lbl{grid-column:1/-1;font-size:11px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
-body.panel .chips button{padding:12px 0;font-size:14px}
-@media (max-width:1180px){body.panel .layout{grid-template-columns:1fr}body.panel .side{position:static}}
-@media (max-width:860px){body.panel .ptabs{grid-template-columns:1fr 1fr}body.panel .pc.focus{grid-template-columns:1fr;grid-template-areas:"who" "bank" "pad" "chips"}body.panel .who-f{grid-template-columns:1fr}}
+body.panel .players{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+body.panel .pc{border:0;border-radius:20px;padding:18px 16px 14px;gap:12px;background:rgba(0,0,0,.28)}
+body.panel .pc-head{gap:10px}
+body.panel .pc-pfp{width:54px;height:54px;border:3px solid var(--c);box-shadow:0 0 0 3px rgba(0,0,0,.3)}
+body.panel .pc-head input[data-k=name]{font-size:17px;font-weight:900;background:transparent;border-color:transparent;padding:8px 6px}
+body.panel .pc-head input[data-k=name]:hover,body.panel .pc-head input[data-k=name]:focus{background:rgba(0,0,0,.3);border-color:var(--line)}
+body.panel .pc-head input[type=color]{width:28px;height:28px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer;overflow:hidden}
+body.panel .pc-head input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+body.panel .pc-head input[type=color]::-webkit-color-swatch{border:2px solid rgba(255,255,255,.6);border-radius:50%}
+body.panel .pc-money{font-size:46px;line-height:1;padding:6px 0 0;letter-spacing:-1px}
+body.panel .pc-net{margin:0;font-size:12px}
+body.panel .qbtns{gap:5px}
+body.panel .qbtns button{padding:9px 0;font-size:13px;border-radius:9px}
+body.panel button.plus{background:rgba(34,197,94,.14);color:#86efac}
+body.panel button.plus:hover{background:#16a34a;color:#fff}
+body.panel button.minus{background:rgba(239,68,68,.13);color:#fca5a5}
+body.panel button.minus:hover{background:#dc2626;color:#fff}
+body.panel .custom{gap:5px}
+body.panel .custom input{font-size:16px}
+body.panel .custom button{width:42px;padding:0}
+body.panel details.more{background:none;padding:0;margin:0;border-top:1px solid var(--line);padding-top:10px}
+body.panel details.more summary{font-size:12px;font-weight:800;color:var(--muted)}
+body.panel details.more[open]{display:flex;flex-direction:column;gap:6px}
+body.panel details.more[open] summary{margin-bottom:4px}
+@media (max-width:1100px){body.panel .players{grid-template-columns:1fr 1fr}body.panel .side{grid-template-columns:1fr}}
+@media (max-width:600px){body.panel .players{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -500,43 +484,31 @@ body.panel .chips button{padding:12px 0;font-size:14px}
         <button id="undo">↶ Undo</button>
         <button id="resetAll" class="gold" title="Set everyone's money back to their starting value">Reset to start</button>
       </div>
-      <div class="layout"><div class="v3">
-        <div class="ptabs" role="tablist" aria-label="Players">
-          ${state.players.map((p, i) => `
-            <button class="ptab ${i === SEL ? 'on' : ''}" data-pick="${i}" role="tab" aria-selected="${i === SEL}" style="--c:${esc(p.color)}">
-              <span class="ptab-pfp">${p.img ? `<img src="${esc(p.img)}" alt="">` : esc(initials(p.name))}</span>
-              <span class="ptab-txt"><b>${esc(p.name || 'Player ' + (i + 1))}</b><span class="ptab-m" data-m="${i}"></span><i data-n="${i}"></i></span>
-              <kbd>${i + 1}</kbd>
-            </button>`).join('')}
-        </div>
-        ${(() => { const i = SEL, p = state.players[i]; return `
-        <div class="pc focus" data-i="${i}" style="--c:${esc(p.color)}">
-          <div class="who">
-            <label class="pc-pfp big" title="Upload headshot">${p.img ? `<img src="${esc(p.img)}">` : esc(initials(p.name))}<input type="file" accept="image/*" hidden data-k="file"></label>
-            <div class="who-f">
-              <div class="pc-head"><input data-k="name" value="${esc(p.name)}" placeholder="Name" aria-label="Name"><input type="color" data-k="color" value="${esc(p.color)}" aria-label="Color"></div>
-              <div class="row2"><span class="lbl">Start</span><input type="number" data-k="start" value="${+p.start || 0}" aria-label="Starting value"><button class="small" data-act="tostart">Reset</button></div>
-              <div class="row2"><input data-k="img" placeholder="Image URL or Twitch name" value="${p.img && !p.img.startsWith('data:') ? esc(p.img) : ''}" aria-label="Image"><button class="small" data-act="twitch">Twitch pfp</button><button class="small" data-act="clearimg" aria-label="Remove image">✕</button></div>
+      <div class="layout"><div class="players">
+        ${state.players.map((p, i) => `
+          <div class="pc" style="--c:${esc(p.color)}" data-i="${i}">
+            <div class="pc-head">
+              <label class="pc-pfp" title="Upload headshot">${p.img ? `<img src="${esc(p.img)}">` : esc(initials(p.name))}<input type="file" accept="image/*" hidden data-k="file"></label>
+              <input data-k="name" value="${esc(p.name)}" placeholder="Name" aria-label="Name">
+              <input type="color" data-k="color" value="${esc(p.color)}" aria-label="Color">
             </div>
-          </div>
-          <div class="bank">
             <div class="pc-money" data-k="money"></div>
             <div class="pc-net" data-k="net"></div>
-          </div>
-          <div class="pad">
-            <div class="amt"><span class="cur">${esc(st.currency || '$')}</span><input type="number" inputmode="numeric" placeholder="0" data-k="amt" aria-label="Amount"></div>
-            <div class="keys">${['1','2','3','4','5','6','7','8','9','00','0','⌫'].map(k => `<button data-key="${k}" aria-label="${k === '⌫' ? 'Delete' : k}">${k}</button>`).join('')}</div>
-            <div class="acts">
-              <button class="won" data-act="add">WON <span>+</span></button>
-              <button class="lost" data-act="sub">LOST <span>−</span></button>
-              <button class="setto" data-act="set">Set money to this</button>
+            <div class="qbtns">
+              ${QUICK.map(q => `<button class="${q > 0 ? 'plus' : 'minus'}" data-q="${q}">${q > 0 ? '+' : '−'}${Math.abs(q)}</button>`).join('')}
             </div>
-          </div>
-          <div class="chips">
-            <span class="lbl">Quick</span>
-            ${[1000, 500, 100, 50].map(q => `<button class="plus" data-q="${q}">+${q}</button><button class="minus" data-q="-${q}">−${q}</button>`).join('')}
-          </div>
-        </div>`; })()}
+            <div class="custom">
+              <input type="number" inputmode="numeric" placeholder="Amount" data-k="amt" aria-label="Amount">
+              <button class="plus" data-act="add" aria-label="Add">+</button>
+              <button class="minus" data-act="sub" aria-label="Remove">−</button>
+              <button data-act="set" title="Set exact amount" aria-label="Set exact amount">=</button>
+            </div>
+            <details class="more">
+              <summary>Start value & headshot</summary>
+              <div class="row2"><span class="lbl">Start</span><input type="number" data-k="start" value="${+p.start || 0}" aria-label="Starting value"><button class="small" data-act="tostart">Reset</button></div>
+              <div class="row2"><input data-k="img" placeholder="Image URL or Twitch name" value="${p.img && !p.img.startsWith('data:') ? esc(p.img) : ''}" aria-label="Image"><button class="small" data-act="twitch">Twitch pfp</button><button class="small" data-act="clearimg" aria-label="Remove image">✕</button></div>
+            </details>
+          </div>`).join('')}
       </div>
       <aside class="side">
       <details open>
@@ -597,6 +569,7 @@ body.panel .chips button{padding:12px 0;font-size:14px}
       const el = pc.querySelector('[data-k=money]');
       el.textContent = money(v, cur);
       el.classList.toggle('neg', v < 0);
+      el.style.color = net > 0 ? '#86efac' : net < 0 ? '#fca5a5' : '';
       const n = pc.querySelector('[data-k=net]');
       n.textContent = net === 0 ? 'Even with start' : (net > 0 ? '+' : '−') + money(Math.abs(net), cur) + ' from start';
       n.style.color = net > 0 ? '#5dff8f' : net < 0 ? '#ff6b6b' : '#888';
