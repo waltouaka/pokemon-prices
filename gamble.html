@@ -13,7 +13,7 @@
   /* ===================================================== OVERLAY — CLEAN */
   body.overlay { background:transparent; overflow:hidden; width:100vw; height:100vh; font-family:'Montserrat','Arial Black',sans-serif; }
   body.overlay #panel { display:none; }
-  #stage { position:fixed; inset:0; display:flex; padding:30px 36px; pointer-events:none; }
+  #stage { position:fixed; inset:0; display:flex; padding:var(--edge,0px); pointer-events:none; }
   #slots { display:flex; gap:18px; }
   #stage { transition:opacity .35s ease; }
   #stage.hide { opacity:0; }
@@ -28,10 +28,10 @@
   /* 4 corners: one player in each corner of the screen (position and auto-sort don't apply) */
   #slots.l-corners { position:fixed; inset:0; display:block; }
   #slots.l-corners .slot { position:absolute; transform:scale(var(--sc,1)); }
-  #slots.l-corners .slot:nth-child(1) { left:36px; top:30px; transform-origin:left top; }
-  #slots.l-corners .slot:nth-child(2) { right:36px; top:30px; transform-origin:right top; }
-  #slots.l-corners .slot:nth-child(3) { left:36px; bottom:30px; transform-origin:left bottom; }
-  #slots.l-corners .slot:nth-child(4) { right:36px; bottom:30px; transform-origin:right bottom; }
+  #slots.l-corners .slot:nth-child(1) { left:var(--edge,0px); top:var(--edge,0px); transform-origin:left top; }
+  #slots.l-corners .slot:nth-child(2) { right:var(--edge,0px); top:var(--edge,0px); transform-origin:right top; }
+  #slots.l-corners .slot:nth-child(3) { left:var(--edge,0px); bottom:var(--edge,0px); transform-origin:left bottom; }
+  #slots.l-corners .slot:nth-child(4) { right:var(--edge,0px); bottom:var(--edge,0px); transform-origin:right bottom; }
   #slots.l-grid { display:grid; grid-template-columns:repeat(2, 420px); gap:14px; }
   .slot {
     position:relative; overflow:hidden; width:420px; height:140px; display:flex; align-items:center; gap:18px; padding:0 22px 0 16px;
@@ -207,7 +207,7 @@ body.panel .mini.down::after{color:var(--muted)}
     settings: {
       scale:1, sort:false,
       anchor:'top-center', startPos:'below', showNet:true, startLabel:'Start',
-      currency:'$', bigWin:5000, coins:true, font:'classic', layout:'row', subSize:14, colorMoney:true, colorMode:'simple',
+      currency:'$', bigWin:5000, coins:true, font:'classic', layout:'row', subSize:14, edge:0, colorMoney:true, colorMode:'simple',
     },
   };
 
@@ -358,6 +358,7 @@ body.panel .mini.down::after{color:var(--muted)}
       document.body.style.setProperty('--fname', `'${F[0]}'`);
       document.body.style.setProperty('--fmoney', `'${F[1]}'`);
       document.body.style.setProperty('--wmoney', F[2]);
+      document.body.style.setProperty('--edge', (+st.edge || 0) + 'px');
       document.body.style.setProperty('--subsize', (+st.subSize || 14) + 'px');
       const slotsEl = document.getElementById('slots');
       slotsEl.className = { stack: 'l-stack', joined: 'l-joined', grid: 'l-grid', joinrow: 'l-joinrow', corners: 'l-corners' }[st.layout] || '';
@@ -547,6 +548,8 @@ body.panel .mini.down::after{color:var(--muted)}
             <select data-s="anchor">
               ${['top-left','top-center','top-right','center-left','center','center-right','bottom-left','bottom-center','bottom-right'].map(v => `<option value="${v}" ${st.anchor===v?'selected':''}>${v.replace('-', ' ')}</option>`).join('')}
             </select></label>
+          <label><span>Distance from the edge: <span id="edv">${+st.edge || 0}px</span></span>
+            <input type="range" min="0" max="120" step="2" value="${+st.edge || 0}" data-s="edge"></label>
           <label><span>Size: <span id="scv">${Math.round(st.scale*100)}%</span></span>
             <input type="range" min="0.4" max="1.6" step="0.05" value="${st.scale}" data-s="scale"></label>
           <label>Font
@@ -686,6 +689,7 @@ body.panel .mini.down::after{color:var(--muted)}
       save();
     }
     if (pc && t.dataset.k === 'start') { state.players[+pc.dataset.i].start = Math.round(+t.value || 0); save(); }
+    if (t.dataset.s === 'edge') { state.settings.edge = +t.value; document.getElementById('edv').textContent = t.value + 'px'; save(); }
     if (t.dataset.s === 'subSize') { state.settings.subSize = +t.value; document.getElementById('ssv').textContent = t.value + 'px'; save(); }
     if (t.dataset.s === 'scale') { state.settings.scale = +t.value; document.getElementById('scv').textContent = Math.round(t.value * 100) + '%'; save(); }
     if (['startLabel','title','subtitle'].includes(t.dataset.s)) { state.settings[t.dataset.s] = t.value; save(); }
@@ -704,7 +708,7 @@ body.panel .mini.down::after{color:var(--muted)}
       else pc.querySelector('[data-act=twitch]').click();
     }
     const s = t.dataset.s;
-    if (s && !['scale','subSize','startLabel','title','subtitle'].includes(s)) {
+    if (s && !['scale','subSize','edge','startLabel','title','subtitle'].includes(s)) {
       state.settings[s] = t.type === 'checkbox' ? t.checked : (t.type === 'number' ? +t.value : t.value);
       if (s === 'colorMode') state.settings.colorMoney = t.value !== 'off';
       save();
