@@ -194,7 +194,7 @@ body.panel .mini.down::after{color:var(--muted)}
     settings: {
       scale:1, sort:false,
       anchor:'top-center', startPos:'below', showNet:true, startLabel:'Start',
-      currency:'$', bigWin:5000, coins:true, font:'classic', layout:'row', subSize:14, colorMoney:true,
+      currency:'$', bigWin:5000, coins:true, font:'classic', layout:'row', subSize:14, colorMoney:true, colorMode:'simple',
     },
   };
 
@@ -369,8 +369,14 @@ body.panel .mini.down::after{color:var(--muted)}
         s.net.classList.toggle('hidden', !st.showNet);
         s.net.className = 'net ' + (net > 0 ? 'pos' : net < 0 ? 'neg' : 'zero') + (st.showNet ? '' : ' hidden');
         s.net.textContent = net === 0 ? 'Even' : (net > 0 ? '+' : '−') + money(Math.abs(net), cur);
-        s.money.classList.toggle('up', st.colorMoney !== false && net > 0);
-        s.money.classList.toggle('down', st.colorMoney !== false && net < 0);
+        // money color: off / simple green-red / deeper the further from the start (full color at 50% up or down)
+        const cm = st.colorMoney === false ? 'off' : (st.colorMode || 'simple');
+        s.money.classList.toggle('up', cm === 'simple' && net > 0);
+        s.money.classList.toggle('down', cm === 'simple' && net < 0);
+        if (cm === 'scaled' && net !== 0 && start > 0) {
+          const pct = Math.round(25 + 75 * Math.min(1, Math.abs(net) / (start * 0.5)));
+          s.money.style.color = `color-mix(in srgb, ${net > 0 ? '#22c55e' : '#ef4444'} ${pct}%, #ffffff)`;
+        } else s.money.style.color = '';
         // the start / up-down line shrinks to fit the card when it's set big
         s.sub.style.fontSize = '';
         const subAvail = s.info.clientWidth - 2;
@@ -493,7 +499,10 @@ body.panel .mini.down::after{color:var(--muted)}
             <input type="range" min="10" max="30" step="1" value="${st.subSize || 14}" data-s="subSize"></label>
           <label>Starting value label <input data-s="startLabel" value="${esc(st.startLabel)}" maxlength="12" placeholder="Start / Buy-in"></label>
           <label class="chk"><input type="checkbox" data-s="showNet" ${st.showNet?'checked':''}> Show up/down from start (+ / −)</label>
-          <label class="chk"><input type="checkbox" data-s="colorMoney" ${st.colorMoney !== false?'checked':''}> Money turns green when up, red when down</label>
+          <label>Money color
+            <select data-s="colorMode">
+              ${[['simple','Green when up, red when down'],['scaled','Deeper green / red the more they\'re up or down'],['off','Always white']].map(([v,l]) => `<option value="${v}" ${(st.colorMoney === false ? 'off' : (st.colorMode||'simple'))===v?'selected':''}>${l}</option>`).join('')}
+            </select></label>
           <label>Position on screen
             <select data-s="anchor">
               ${['top-left','top-center','top-right','center-left','center','center-right','bottom-left','bottom-center','bottom-right'].map(v => `<option value="${v}" ${st.anchor===v?'selected':''}>${v.replace('-', ' ')}</option>`).join('')}
@@ -640,6 +649,7 @@ body.panel .mini.down::after{color:var(--muted)}
     const s = t.dataset.s;
     if (s && !['scale','subSize','startLabel','title','subtitle'].includes(s)) {
       state.settings[s] = t.type === 'checkbox' ? t.checked : (t.type === 'number' ? +t.value : t.value);
+      if (s === 'colorMode') state.settings.colorMoney = t.value !== 'off';
       save();
       if (s === 'currency') render();
     }
