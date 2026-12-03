@@ -207,7 +207,7 @@ body.panel .mini.down::after{color:var(--muted)}
     ],
     settings: {
       scale:1, sort:false,
-      anchor:'top-center', startPos:'below', showNet:true, startLabel:'Start',
+      anchor:'top-center', startPos:'off', showNet:true, startLabel:'Start',
       currency:'$', bigWin:5000, coins:true, font:'classic', layout:'row', subSize:14, edge:0, colorMoney:true, colorMode:'simple',
     },
   };
@@ -535,7 +535,7 @@ body.panel .mini.down::after{color:var(--muted)}
         <div class="settings">
           <label>Starting value
             <select data-s="startPos">
-              ${[['below','Under the money'],['above','Above the name'],['off','Hidden']].map(([v,l]) => `<option value="${v}" ${st.startPos===v?'selected':''}>${l}</option>`).join('')}
+              ${[['off','Hidden: just show + / − money'],['below','Show start under the money'],['above','Show start above the name']].map(([v,l]) => `<option value="${v}" ${st.startPos===v?'selected':''}>${l}</option>`).join('')}
             </select></label>
           <label><span>Start / up-down text size: <span id="ssv">${st.subSize || 14}px</span></span>
             <input type="range" min="10" max="30" step="1" value="${st.subSize || 14}" data-s="subSize"></label>
