@@ -170,6 +170,34 @@ body.panel .ranks button:hover{background:#fff;color:#000}
 body.panel .empty-hand{color:var(--muted)}
 body.panel .mini.down::after{color:var(--muted)}
 </style>
+
+<style>
+/* ===== control panel v2: player rows on the left, preview + settings on the right ===== */
+body.panel #panel{max-width:1500px}
+body.panel .layout{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:18px;align-items:start}
+body.panel .side{position:sticky;top:14px;display:flex;flex-direction:column;gap:14px}
+body.panel .side details{margin-top:0}
+body.panel .side .settings{grid-template-columns:minmax(0,1fr)}body.panel .side .settings label{min-width:0}body.panel .side .settings select,body.panel .side .settings input:not([type=checkbox]){width:100%;box-sizing:border-box}
+body.panel .side .settings label.chk{grid-column:1/-1}
+body.panel .players{display:flex;flex-direction:column;gap:12px}
+body.panel .pc{display:grid;grid-template-columns:250px 210px minmax(0,1fr);grid-template-areas:"head money quick" "start net quick" "img img custom";gap:10px 16px;align-items:center;
+  border:0;border-top:0;border-radius:18px;padding:16px 18px;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--c) 22%,transparent) 0%,transparent 45%),rgba(0,0,0,.3)}
+body.panel .pc-head{grid-area:head}
+body.panel .pc-money{grid-area:money;text-align:left;font-size:46px;line-height:1;padding:0}
+body.panel .pc-net{grid-area:net;text-align:left;margin:0;font-size:13px}
+body.panel .qbtns{grid-area:quick;grid-template-columns:repeat(4,minmax(0,1fr));align-self:stretch;align-content:center}
+body.panel .qbtns button{padding:12px 0;font-size:15px}
+body.panel .custom{grid-area:custom}
+body.panel .pc > .row2:nth-child(6){grid-area:start}
+body.panel .pc > .row2:nth-child(7){grid-area:img}
+body.panel .pc-pfp{width:64px;height:64px;border:3px solid var(--c);box-shadow:0 0 0 3px rgba(0,0,0,.35)}
+body.panel .pc-head input[data-k=name]{font-size:18px;font-weight:900;background:transparent;border-color:transparent;padding-left:6px}
+body.panel .pc-head input[data-k=name]:hover,body.panel .pc-head input[data-k=name]:focus{background:rgba(0,0,0,.28);border-color:var(--line)}
+body.panel .pc-money.neg{color:#fca5a5}
+@media (max-width:1180px){body.panel .layout{grid-template-columns:1fr}body.panel .side{position:static}}
+@media (max-width:820px){body.panel .pc{grid-template-columns:1fr;grid-template-areas:"head" "money" "net" "quick" "custom" "start" "img"}body.panel .pc-money,body.panel .pc-net{text-align:center}}
+</style>
 </head>
 <body>
 <div id="stage"><div id="slots"></div></div>
@@ -449,7 +477,7 @@ body.panel .mini.down::after{color:var(--muted)}
         <button id="undo">↶ Undo</button>
         <button id="resetAll" class="gold" title="Set everyone's money back to their starting value">Reset to start</button>
       </div>
-      <div class="players">
+      <div class="layout"><div class="players">
         ${state.players.map((p, i) => `
           <div class="pc" style="--c:${esc(p.color)}" data-i="${i}">
             <div class="pc-head">
@@ -480,7 +508,7 @@ body.panel .mini.down::after{color:var(--muted)}
             </div>
           </div>`).join('')}
       </div>
-
+      <aside class="side">
       <details open>
         <summary>Live preview & OBS link</summary>
         <div class="preview-wrap" id="pw"><iframe id="pv" src="${esc(overlayUrl)}"></iframe></div>
@@ -520,7 +548,8 @@ body.panel .mini.down::after{color:var(--muted)}
           <label>Currency symbol <input data-s="currency" value="${esc(st.currency)}" maxlength="3"></label>
           <label class="chk"><input type="checkbox" data-s="sort" ${st.sort?'checked':''}> Auto-sort by money (cards swap places)</label>
         </div>
-      </details>`;
+      </details>
+      </aside></div>`;
     refreshMoney();
     fitPreview();
   }
