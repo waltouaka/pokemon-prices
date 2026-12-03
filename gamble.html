@@ -51,6 +51,7 @@
   .sub { display:flex; gap:7px; font-weight:900; font-size:var(--subsize,14px); letter-spacing:.6px; text-transform:uppercase; white-space:nowrap; line-height:1; color:#8a8a8a; }
   .sub .startv { color:#d4d4d4; }
   .sub .startl { color:#ffffff; }
+  .sub.nostart .startl, .sub.nostart .startv { display:none; }
   .net.pos { color:#4ade80; } .net.neg { color:#f87171; } .net.zero { color:#ffffff; }
   .sub.hidden, .sub .hidden { display:none; }
   .info.start-above .sub { order:-1; margin-bottom:6px; }
@@ -348,13 +349,23 @@ body.panel .mini.down::after{color:var(--muted)}
       archivo: ['Archivo Black', 'Archivo Black', 400], teko: ['Teko', 'Teko', 700], barlow: ['Barlow Condensed', 'Barlow Condensed', 900],
       russo: ['Russo One', 'Russo One', 400], bungee: ['Bungee', 'Bungee', 400],
     };
+    // the start / up-down line has to fit the card: shrink it a little, and if it still doesn't fit drop the "Start $…" part (the + / − stays)
+    function fitSub(s, st) {
+      st = st || (window.__gst || {});
+      s.sub.style.fontSize = ''; s.sub.classList.remove('nostart');
+      const avail = s.info.clientWidth - 6, base = +st.subSize || 14;
+      let px = base;
+      while (s.sub.scrollWidth > avail && px > Math.max(10, base * 0.75)) { px -= 1; s.sub.style.fontSize = px + 'px'; }
+      if (s.sub.scrollWidth > avail && st.showNet) { s.sub.classList.add('nostart'); s.sub.style.fontSize = ''; px = base;
+        while (s.sub.scrollWidth > avail && px > 9) { px -= 1; s.sub.style.fontSize = px + 'px'; } }
+    }
     let lastFont = null;
     // re-fit every number once web fonts finish loading (OBS loads the page before the font arrives) and when the size changes
-    const refitAll = () => slots.forEach(s => { if (s.shown !== null) { fitMoney(s, [s.target ?? s.shown]); drawMoney(s, s.shown); } });
+    const refitAll = () => slots.forEach(s => { if (s.shown !== null) { fitMoney(s, [s.target ?? s.shown]); drawMoney(s, s.shown); } fitSub(s); });
     if (document.fonts) { document.fonts.ready.then(refitAll); document.fonts.addEventListener('loadingdone', refitAll); }
     window.addEventListener('resize', refitAll);
     function apply(state, animate) {
-      const st = state.settings;
+      const st = state.settings; window.__gst = st;
       const F = FONTS[st.font] || FONTS.classic;
       document.body.style.setProperty('--fname', `'${F[0]}'`);
       document.body.style.setProperty('--fmoney', `'${F[1]}'`);
@@ -409,10 +420,7 @@ body.panel .mini.down::after{color:var(--muted)}
           const pct = Math.round(25 + 75 * Math.min(1, Math.abs(net) / (start * 0.5)));
           s.money.style.color = `color-mix(in srgb, ${net > 0 ? '#22c55e' : '#ef4444'} ${pct}%, #ffffff)`;
         } else s.money.style.color = '';
-        // the start / up-down line shrinks to fit the card when it's set big
-        s.sub.style.fontSize = '';
-        const subAvail = s.info.clientWidth - 2;
-        if (s.sub.scrollWidth > subAvail) s.sub.style.fontSize = Math.max(9, Math.floor((+st.subSize || 14) * subAvail / s.sub.scrollWidth)) + 'px';
+        fitSub(s, st);
         
 
         if (s.shown === null || !animate) {
