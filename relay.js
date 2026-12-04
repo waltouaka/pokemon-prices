@@ -1,40 +1,76 @@
 // Live relay between control rooms and OBS overlays.
-// Uses a public MQTT broker over secure websockets (no daily message cap) and remembers the
+// Uses public MQTT brokers over secure websockets (no daily message cap) and remembers the
 // last message per topic ("retained"), so an overlay that reloads gets the current state right away.
+// Built to run for hours: it stays connected to TWO brokers at once, publishes to both and listens on both,
+// so if one broker hiccups or goes down mid-stream the other still delivers. Each one reconnects on its own.
 // Usage: Relay.pub(topic, obj, { retain: true }) · Relay.sub(topic, obj => ...)
 window.Relay = window.Relay || (() => {
   const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
-  const LIB = 'https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js';
+  const LIBS = ['https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js', 'https://unpkg.com/mqtt@5/dist/mqtt.min.js'];
   const subs = new Map();   // topic -> [callbacks]
-  let client = null, ready = null, bi = 0;
+  const seen = new Map();   // topic -> { body, at }: the same message arriving from both brokers is delivered once
+  const mine = new Map();   // topic -> last retained body WE published: re-sent to a broker when it reconnects, so neither broker keeps an old state
+  let clients = [], started = null;
 
-  const loadLib = () => window.mqtt ? Promise.resolve() : new Promise((res, rej) => {
-    const s = document.createElement('script'); s.src = LIB; s.onload = res; s.onerror = rej; document.head.appendChild(s);
+  const loadLib = (i = 0) => window.mqtt ? Promise.resolve() : new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = LIBS[i];
+    s.onload = res; s.onerror = () => (i + 1 < LIBS.length ? loadLib(i + 1).then(res, rej) : rej(new Error('mqtt lib')));
+    document.head.appendChild(s);
   });
-  function connect() {
-    if (ready) return ready;
-    ready = loadLib().then(() => new Promise(res => {
-      const url = BROKERS[bi % BROKERS.length];
-      client = window.mqtt.connect(url, { clientId: 'outlaw_' + Math.random().toString(36).slice(2, 10), clean: true, reconnectPeriod: 3000, connectTimeout: 8000, keepalive: 30 });
-      let opened = false;
-      client.on('connect', () => { opened = true; for (const t of subs.keys()) client.subscribe(t, { qos: 0 }); res(client); });
-      client.on('message', (t, buf) => { let m; try { m = JSON.parse(buf.toString()); } catch (_) { return; } (subs.get(t) || []).forEach(cb => { try { cb(m); } catch (_) {} }); });
-      // first broker unreachable: try the next one
-      setTimeout(() => { if (!opened) { try { client.end(true); } catch (_) {} bi++; ready = null; res(connect()); } }, 9000);
-    })).catch(() => { ready = null; return null; });
-    return ready;
+
+  function deliver(t, buf) {
+    const body = buf.toString(), prev = seen.get(t), now = Date.now();
+    if (prev && prev.body === body && now - prev.at < 10000) return;
+    seen.set(t, { body, at: now });
+    let m; try { m = JSON.parse(body); } catch (_) { return; }
+    (subs.get(t) || []).forEach(cb => { try { cb(m); } catch (_) {} });
   }
+
+  function start() {
+    if (started) return started;
+    started = loadLib().then(() => {
+      clients = BROKERS.map(url => {
+        const c = window.mqtt.connect(url, { clientId: 'outlaw_' + Math.random().toString(36).slice(2, 10), clean: true, reconnectPeriod: 4000, connectTimeout: 10000, keepalive: 30 });
+        c.on('connect', () => {
+          for (const t of subs.keys()) c.subscribe(t, { qos: 0 });
+          for (const [t, body] of mine) c.publish(t, body, { qos: 0, retain: true });
+        });
+        c.on('message', deliver);
+        c.on('error', () => {});
+        return c;
+      });
+      return clients;
+    }).catch(() => { started = null; return []; });
+    return started;
+  }
+  // wait (briefly) until at least one broker is connected
+  const anyReady = () => start().then(cs => new Promise(res => {
+    if (!cs.length) return res([]);
+    const t0 = Date.now();
+    (function check() {
+      const up = cs.filter(c => c.connected);
+      if (up.length || Date.now() - t0 > 10000) return res(up);
+      setTimeout(check, 150);
+    })();
+  }));
+
+  // when the tab comes back (laptop sleep, OBS hidden scene), make sure we're still connected
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) clients.forEach(c => { if (!c.connected) try { c.reconnect(); } catch (_) {} }); });
+  window.addEventListener('online', () => clients.forEach(c => { if (!c.connected) try { c.reconnect(); } catch (_) {} }));
+
   return {
     sub(topic, cb) {
       if (!subs.has(topic)) subs.set(topic, []);
       subs.get(topic).push(cb);
-      connect().then(c => c && c.connected && c.subscribe(topic, { qos: 0 }));
+      start().then(cs => cs.forEach(c => c.connected && c.subscribe(topic, { qos: 0 })));
     },
     pub(topic, obj, opts = {}) {
-      return connect().then(c => new Promise((res, rej) => {
-        if (!c) return rej(new Error('relay offline'));
-        c.publish(topic, JSON.stringify(obj), { qos: 0, retain: !!opts.retain }, err => err ? rej(err) : res(true));
-      }));
+      const body = JSON.stringify(obj);
+      if (opts.retain) mine.set(topic, body);
+      return anyReady().then(up => {
+        if (!up.length) throw new Error('relay offline');
+        return Promise.any(up.map(c => new Promise((res, rej) => c.publish(topic, body, { qos: 0, retain: !!opts.retain }, err => err ? rej(err) : res(true)))));
+      });
     },
   };
 })();

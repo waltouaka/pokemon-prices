@@ -536,7 +536,7 @@ body.panel .mini.down::after{color:var(--muted)}
     if (!d) return;
     const p = state.players[i];
     logQ.push({ t: Date.now(), p: p.name || 'Player ' + (i + 1), d, b: +p.money || 0, g: state.settings.game || 'Other', h: how || '' });
-    clearTimeout(logT); logT = setTimeout(flushLog, 2500);
+    clearTimeout(logT); logT = setTimeout(flushLog, 8000);   // batched, to stay well under storage write limits
   }
   function flushLog() {
     if (!logQ.length) return;
