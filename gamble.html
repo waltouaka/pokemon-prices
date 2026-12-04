@@ -272,6 +272,7 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
   try { bc = new BroadcastChannel(CHANNEL); } catch (e) {}
   // live updates from anywhere (panel in Chrome, overlay in OBS): the panel publishes to the relay, the overlay listens with ?k=
   const RK = (new URLSearchParams(location.search).get('k') || '').replace(/[^a-z0-9]/gi, '');
+  const ONLY_URL = +(new URLSearchParams(location.search).get('only') || 0);   // 1-4: this OBS source shows just that player
   let PKEY = localStorage.getItem(KEY + '.relay');
   if (!PKEY) { PKEY = Math.random().toString(36).slice(2, 12); localStorage.setItem(KEY + '.relay', PKEY); }
   const TOPIC = 'akaoutlaw/' + CHANNEL + '/';
@@ -518,9 +519,11 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
         }
         s.target = v;
         s.el.classList.toggle('busted', v <= 0);
+        const only = ONLY_URL || +st.only || 0;
+        s.el.style.display = only && only - 1 !== i ? 'none' : '';
       });
 
-      if (st.sort && st.layout !== 'corners') {
+      if (st.sort && st.layout !== 'corners' && !(ONLY_URL || +st.only)) {
         if (animate) flipOrder(order); else order.forEach((idx, pos) => { slots[idx].el.style.order = pos; });
       } else {
         slots.forEach((s, i) => { s.el.style.order = i; });
@@ -640,6 +643,8 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
         <summary>Live preview & OBS link</summary>
         <div class="preview-wrap" id="pw"><iframe id="pv" src="${esc(overlayUrl)}"></iframe></div>
         <div class="url"><input readonly value="${esc(overlayUrl)}" id="ourl"><button id="copy">Copy overlay URL</button></div>
+        <div class="url" style="flex-wrap:wrap;align-items:center"><span class="hint" style="margin:0 6px 0 0">One player only (separate OBS source):</span>
+          ${state.players.map((p, i) => `<button data-onlylink="${i + 1}">${esc(p.name || 'Player ' + (i + 1))}</button>`).join('')}</div>
         ${CK ? '<div class="hint">You\'re controlling this board from a shared link.</div>' : `<div class="url"><button id="ctl">Copy control link</button><button id="ctlnew" title="Makes new links: old control link stops working, and the OBS overlay URL changes too">New links</button></div>
         <div class="hint">Send the <b>control link</b> to someone so they can run this board without logging in. <b>New links</b> cancels the old one (then re-copy the overlay URL into OBS).</div>`}
         <div class="hint">OBS: add a <b>Browser Source</b> with the overlay at 1920×1080, and add this panel as a <b>Custom Browser Dock</b> so both share the same storage.</div>
@@ -673,6 +678,11 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
           <label>Font
             <select data-s="font">
               ${[['classic','Classic (Anton + Montserrat)'],['bebas','Bebas Neue'],['oswald','Oswald'],['archivo','Archivo Black'],['teko','Teko'],['barlow','Barlow Condensed'],['russo','Russo One'],['bungee','Bungee']].map(([v,l]) => `<option value="${v}" ${(st.font||'classic')===v?'selected':''}>${l}</option>`).join('')}
+            </select></label>
+          <label>Show on this overlay
+            <select data-s="only">
+              <option value="0" ${!+st.only ? 'selected' : ''}>Everyone</option>
+              ${state.players.map((p, i) => `<option value="${i + 1}" ${+st.only === i + 1 ? 'selected' : ''}>Just ${esc(p.name || 'Player ' + (i + 1))}</option>`).join('')}
             </select></label>
           <label>Layout
             <select data-s="layout">
@@ -771,6 +781,11 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
     if (b.id === 'undo') { const h = history.pop(); if (!h) return toast('Nothing to undo'); h.forEach(([m, s], i) => { logMoney(i, m - (+state.players[i].money || 0), 'undo'); state.players[i].money = m; state.players[i].start = s; }); save(); render(); return toast('Undone'); }
     if (b.id === 'resetAll') { snapshot(); state.players.forEach((p, i) => { const d = (+p.start || 0) - (+p.money || 0); p.money = +p.start || 0; logMoney(i, d, 'reset everyone to start'); }); save(); return toast('Back to starting values'); }
     if (b.id === 'hideRecap') { if (state.recap) state.recap.show = false; save(); render(); return toast('Recap hidden'); }
+    if (b.dataset.onlylink) {
+      const link = overlayUrl + '&only=' + b.dataset.onlylink;
+      try { await navigator.clipboard.writeText(link); } catch (_) { prompt('Single-player overlay link', link); }
+      return toast('Copied ' + (state.players[+b.dataset.onlylink - 1].name || 'player') + "'s overlay link");
+    }
     if (b.id === 'toggleShow') { state.settings.show = state.settings.show === false; save(); render(); return toast(state.settings.show ? 'Overlay showing' : 'Overlay hidden'); }
     if (b.id === 'ctl') {
       try {
