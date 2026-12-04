@@ -82,7 +82,7 @@ td.num,th.num{text-align:right}
       if (!r.ok) throw 0;
       data = await r.json(); if (!picked) picked = data.day;
       draw();
-    } catch (_) { $('list').innerHTML = '<div class="empty">Couldn\'t load the log.</div>'; }
+    } catch (_) { if (!data.entries.length) $('list').innerHTML = '<div class="empty">Couldn\'t load the log. Retrying…</div>'; }   // a hiccup keeps what's on screen
   }
 
   function draw() {

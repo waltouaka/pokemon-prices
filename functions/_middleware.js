@@ -435,8 +435,10 @@ export async function onRequest({ request, env, next }) {
     if (isReplay && path !== '/api/upload') return toReplay(request, env, me);
     if (path === '/api/glog') {
       if (!me.admin) return json({ error: 'Admin only' }, 403);
-      if (request.method === 'DELETE') return glogDelete(url, env);
-      return glogGet(url, env);
+      try {
+        if (request.method === 'DELETE') return await glogDelete(url, env);
+        return await glogGet(url, env);
+      } catch (e) { return json({ error: 'Log busy, try again' }, 503); }
     }
     if (path === '/api/ctl-link') {
       if (!me.admin) return json({ error: 'Admin only' }, 403);
@@ -474,7 +476,7 @@ export async function onRequest({ request, env, next }) {
     const r = await next(); const h = new Headers(r.headers); h.set('cache-control', 'no-cache');
     return new Response(r.body, { status: r.status, headers: h });
   } else if (path === '/api/glog' && request.method === 'POST') {
-    return glogPut(request, url, env);
+    try { return await glogPut(request, url, env); } catch (e) { return json({ error: 'Log save failed, will retry' }, 503); }
   } else if (/^\/(gamble|baccarat)(\.html)?$/.test(path) && (!url.searchParams.has('panel') || await ctlOk(env, path, url))) {
     // work-in-progress overlays: the OBS overlay itself is public (shows nothing until the panel sends it something), the ?panel is admin only
     const r = await next(); const h = new Headers(r.headers); h.set('cache-control', 'no-cache');
