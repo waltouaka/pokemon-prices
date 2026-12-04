@@ -165,6 +165,28 @@ body.panel .ranks button:hover{background:#fff;color:#000}
 body.panel .empty-hand{color:var(--muted)}
 body.panel .mini.down::after{color:var(--muted)}
 </style>
+<style>
+body.panel .bets{background:rgba(0,0,0,.25);border-radius:16px;padding:14px 16px;margin-top:14px}
+body.panel .bets-head{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+body.panel .bets-head h2{margin:0;font-family:Archivo,sans-serif;font-weight:900;font-size:22px;font-stretch:120%}
+body.panel .bets-head .hint{margin:0;flex:1}
+body.panel .betrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+body.panel .bpfp{width:40px;height:40px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:rgba(255,255,255,.08);box-shadow:0 0 0 3px var(--c);font-weight:900;font-size:13px;flex:none}
+body.panel .bpfp img{width:100%;height:100%;object-fit:cover}
+body.panel .bname{width:130px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.panel .bcur{color:var(--muted);font-weight:900}
+body.panel .betrow input[type=number]{width:110px}
+body.panel .bseg{display:flex;gap:4px;background:rgba(0,0,0,.25);padding:4px;border-radius:12px}
+body.panel .bseg button{padding:9px 14px;background:transparent}
+body.panel .bseg button.on.player{background:var(--player);color:#fff}
+body.panel .bseg button.on.banker{background:var(--banker);color:#fff}
+body.panel .bseg button.on.tie{background:var(--tie);color:#fff}
+body.panel .bpair{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);font-weight:800}
+body.panel .bpair input{width:80px}
+body.panel .paidrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-weight:800}
+body.panel .paidrow b.up{color:#4ade80}body.panel .paidrow b.down{color:#f87171}
+body.panel .paidrow button{margin-left:auto}
+</style>
 </head>
 <body>
 <div id="stage"><div id="wrap">
@@ -196,7 +218,8 @@ body.panel .mini.down::after{color:var(--muted)}
     hand: 1,
     player: [], banker: [],
     result: null,
-    settings: { anchor:'bottom-center', scale:1, faceDown:false, show:true, labels:true },
+    settings: { anchor:'bottom-center', scale:1, faceDown:false, show:true, labels:true, autoPay:true, rules:'standard', tiePays:8, pairs:false },
+    bets: [], paid: null,
   };
   const SUITS = { s:'♠', h:'♥', d:'♦', c:'♣' };
   const RED = { h:true, d:true };
@@ -365,6 +388,72 @@ body.panel .mini.down::after{color:var(--muted)}
     return `<div class="mini ${c.up ? '' : 'down'}" style="--ink:${ink}" data-flip="${side}:${i}" title="${c.up ? 'Tap to turn face down' : 'Tap to flip'}"><span>${esc(c.r)}</span><span class="s">${SUITS[c.s]}</span></div>`;
   }
 
+  /* ---------- bets → Gamble Board payouts ---------- */
+  const GKEY = 'akaGamble.v4';
+  const gload = () => { try { return JSON.parse(localStorage.getItem(GKEY)); } catch (e) { return null; } };
+  const gmoney = v => (v < 0 ? '−' : '+') + '$' + Math.abs(Math.round(v)).toLocaleString('en-US');
+  const bet = i => (st.bets[i] = Object.assign({ amt: 0, side: null, pp: 0, bp: 0 }, st.bets[i] || {}));
+  const isPair = cards => cards.length >= 2 && cards[0].r === cards[1].r;
+  // what each bet wins (+) or loses (−) for the hand's result
+  function payouts() {
+    const set = st.settings, res = st.result, bTot = total(st.banker), out = [];
+    (gload()?.players || []).forEach((p, i) => {
+      const b = bet(i); let d = 0;
+      const a = +b.amt || 0;
+      if (a && b.side) {
+        if (b.side === 'tie') d += res === 'tie' ? a * (+set.tiePays || 8) : -a;
+        else if (res === 'tie') d += 0;   // Player / Banker bets push on a tie
+        else if (b.side === res) d += res === 'banker' ? (set.rules === 'nocomm' ? (bTot === 6 ? a * 0.5 : a) : a * 0.95) : a;
+        else d -= a;
+      }
+      if (set.pairs) {
+        if (+b.pp) d += isPair(st.player) ? +b.pp * 11 : -b.pp;
+        if (+b.bp) d += isPair(st.banker) ? +b.bp * 11 : -b.bp;
+      }
+      out.push(Math.round(d * 100) / 100);
+    });
+    return out;
+  }
+  // add / take the money on the Gamble Board (its panel, overlay and OBS all follow)
+  function applyToBoard(deltas, sign) {
+    const g = gload(); if (!g || !g.players) return false;
+    deltas.forEach((d, i) => { if (g.players[i] && d) g.players[i].money = (+g.players[i].money || 0) + sign * d; });
+    g.ts = Date.now();
+    localStorage.setItem(GKEY, JSON.stringify(g));
+    try { const gbc = new BroadcastChannel('akaGamble'); gbc.postMessage(g); gbc.close(); } catch (e) {}
+    const gk = localStorage.getItem(GKEY + '.relay');
+    try { if (gk && window.Relay) Relay.pub('akaoutlaw/akaGamble/' + gk, g, { retain: true }); } catch (e) {}
+    return true;
+  }
+  function payHand() {
+    if (!st.settings.autoPay || !st.result) return;
+    if (st.paid && st.paid.hand === st.hand) return;   // never pay the same hand twice
+    const deltas = payouts();
+    if (!deltas.some(Boolean)) return;
+    if (!applyToBoard(deltas, 1)) return toast('Open the Gamble Board once so bets know the players');
+    const names = (gload()?.players || []).map(p => p.name);
+    st.paid = { hand: st.hand, deltas, names };
+    toast(deltas.map((d, i) => d ? `${names[i] || 'P' + (i + 1)} ${gmoney(d)}` : '').filter(Boolean).join(' · '));
+  }
+  function betsHtml() {
+    const g = gload(), set = st.settings;
+    if (!g || !g.players) return `<div class="bets"><div class="bets-head"><h2>Bets</h2></div><div class="hint">Open the Gamble Board panel once (same browser) and its players show up here.</div></div>`;
+    const sides = [['player', 'Player'], ['banker', 'Banker'], ['tie', 'Tie']];
+    const last = st.paid && st.paid.hand === st.hand ? st.paid : null;
+    return `<div class="bets">
+      <div class="bets-head"><h2>Bets</h2><span class="hint">${set.autoPay ? 'Paid out on the Gamble Board when you hit <b>Show result</b>' : 'Auto payout is off (Settings)'}</span><button id="clearbets">Clear bets</button></div>
+      ${g.players.map((p, i) => { const b = bet(i); return `
+        <div class="betrow" style="--c:${esc(p.color || '#888')}">
+          <span class="bpfp">${p.img ? `<img src="${esc(p.img)}" alt="">` : esc((p.name || 'P').slice(0, 2).toUpperCase())}</span>
+          <b class="bname">${esc(p.name || 'Player ' + (i + 1))}</b>
+          <span class="bcur">$</span><input type="number" min="0" inputmode="numeric" placeholder="Bet" value="${+b.amt || ''}" data-bet="${i}:amt" aria-label="Bet for ${esc(p.name)}">
+          <span class="bseg">${sides.map(([k, l]) => `<button class="${b.side === k ? 'on ' + k : ''}" data-bside="${i}:${k}">${l}</button>`).join('')}</span>
+          ${set.pairs ? `<label class="bpair">P pair <input type="number" min="0" value="${+b.pp || ''}" data-bet="${i}:pp"></label><label class="bpair">B pair <input type="number" min="0" value="${+b.bp || ''}" data-bet="${i}:bp"></label>` : ''}
+        </div>`; }).join('')}
+      ${last ? `<div class="paidrow">Hand paid: ${last.deltas.map((d, i) => d ? `<b class="${d > 0 ? 'up' : 'down'}">${esc(last.names[i] || 'P' + (i + 1))} ${gmoney(d)}</b>` : '').filter(Boolean).join(' ')}<button id="undopay">Undo payout</button></div>` : ''}
+    </div>`;
+  }
+
   function render() {
     const set = st.settings;
     const anyDown = SIDES.some(k => st[k].some(c => !c.up));
@@ -391,6 +480,7 @@ body.panel .mini.down::after{color:var(--muted)}
             <div class="col-foot"><button data-pop="${k}">Remove last card</button></div>
           </div>`).join('')}
       </div>
+      ${betsHtml()}
       <details open>
         <summary>Live preview & OBS link</summary>
         <div class="preview-wrap" id="pw"><iframe id="pv" src="${esc(overlayUrl)}"></iframe></div>
@@ -408,6 +498,12 @@ body.panel .mini.down::after{color:var(--muted)}
             <select data-s="anchor">
               ${['top-left','top-center','top-right','center-left','center','center-right','bottom-left','bottom-center','bottom-right'].map(v => `<option value="${v}" ${set.anchor===v?'selected':''}>${v.replace('-', ' ')}</option>`).join('')}
             </select></label>
+          <label class="chk"><input type="checkbox" data-s="autoPay" ${set.autoPay !== false ? 'checked' : ''}> Pay bets out on the Gamble Board automatically</label>
+          <label>Banker payout
+            <select data-s="rules"><option value="standard" ${set.rules !== 'nocomm' ? 'selected' : ''}>Standard: 5% commission (0.95 to 1)</option><option value="nocomm" ${set.rules === 'nocomm' ? 'selected' : ''}>No-commission: 1 to 1, Banker 6 pays half</option></select></label>
+          <label>Tie pays
+            <select data-s="tiePays"><option value="8" ${+set.tiePays !== 9 ? 'selected' : ''}>8 to 1</option><option value="9" ${+set.tiePays === 9 ? 'selected' : ''}>9 to 1</option></select></label>
+          <label class="chk"><input type="checkbox" data-s="pairs" ${set.pairs ? 'checked' : ''}> Side bets: Player pair / Banker pair (11 to 1)</label>
           <label><span>Size: <span id="scv">${Math.round(set.scale * 100)}%</span></span>
             <input type="range" min="0.4" max="1.6" step="0.05" value="${set.scale}" data-s="scale"></label>
         </div>
@@ -434,7 +530,7 @@ body.panel .mini.down::after{color:var(--muted)}
     if (b.id === 'result') {
       if (!st.player.length || !st.banker.length) return toast('Deal both hands first');
       if (!SIDES.every(k => allUp(st[k]))) return toast('Flip all cards first');
-      snap(); st.result = winner(st); save(); return;
+      snap(); st.result = winner(st); payHand(); save(); return;
     }
     if (b.id === 'newhand') { snap(); st.player = []; st.banker = []; st.result = null; st.hand = (st.hand || 0) + 1; save(); return; }
     if (b.id === 'undo') {
@@ -442,6 +538,9 @@ body.panel .mini.down::after{color:var(--muted)}
       Object.assign(st, JSON.parse(h)); save(); return toast('Undone');
     }
     if (b.id === 'toggle') { st.settings.show = !st.settings.show; save(); return; }
+    if (b.dataset.bside) { const [i, k] = b.dataset.bside.split(':'); const x = bet(+i); x.side = x.side === k ? null : k; save(); return; }
+    if (b.id === 'clearbets') { st.bets = []; save(); return; }
+    if (b.id === 'undopay') { if (st.paid) { applyToBoard(st.paid.deltas, -1); st.paid = null; save(); toast('Payout undone'); } return; }
     if (b.id === 'ctl') {
       try {
         const r = await fetch('/api/ctl-link?app=baccarat&k=' + PKEY, { cache: 'no-store' }); const j = await r.json();
@@ -459,6 +558,7 @@ body.panel .mini.down::after{color:var(--muted)}
     if (b.id === 'copy') { const u = document.getElementById('ourl'); u.select(); try { await navigator.clipboard.writeText(u.value); } catch (_) { document.execCommand('copy'); } return toast('Copied'); }
   });
   panel.addEventListener('input', e => {
+    if (e.target.dataset.bet) { const [i, k] = e.target.dataset.bet.split(':'); bet(+i)[k] = +e.target.value || 0; st.ts = Date.now(); localStorage.setItem(KEY, JSON.stringify(st)); relayPub(st); return; }
     if (e.target.dataset.s === 'scale') { st.settings.scale = +e.target.value; document.getElementById('scv').textContent = Math.round(e.target.value * 100) + '%'; st.ts = Date.now(); localStorage.setItem(KEY, JSON.stringify(st)); relayPub(st); if (bc) bc.postMessage(st); }
   });
   panel.addEventListener('change', e => {
