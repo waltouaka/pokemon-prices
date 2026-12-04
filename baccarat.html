@@ -425,6 +425,15 @@ body.panel .paidrow button{margin-left:auto}
     try { if (gk && window.Relay) Relay.pub('akaoutlaw/akaGamble/' + gk, g, { retain: true }); } catch (e) {}
     return true;
   }
+  // send payouts to the session log page (/gamble-log)
+  function logPayout(deltas, how) {
+    const g = gload(); if (!g || !g.players) return;
+    const d0 = new Date(), day = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
+    const entries = deltas.map((d, i) => d ? { t: Date.now(), p: g.players[i]?.name || 'Player ' + (i + 1), d, b: +g.players[i]?.money || 0, g: 'Baccarat', h: typeof how === 'function' ? how(i) : how } : null).filter(Boolean);
+    if (!entries.length) return;
+    const q = CK ? '?k=' + encodeURIComponent(PKEY) + '&ck=' + encodeURIComponent(CK) : '';
+    fetch('/api/glog' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ day, entries }), keepalive: true }).catch(() => {});
+  }
   function payHand() {
     if (!st.settings.autoPay || !st.result) return;
     if (st.paid && st.paid.hand === st.hand) return;   // never pay the same hand twice
@@ -433,6 +442,8 @@ body.panel .paidrow button{margin-left:auto}
     if (!applyToBoard(deltas, 1)) return toast('Open the Gamble Board once so bets know the players');
     const names = (gload()?.players || []).map(p => p.name);
     st.paid = { hand: st.hand, deltas, names };
+    const resTxt = st.result === 'tie' ? 'Tie' : (st.result === 'player' ? 'Player' : 'Banker') + ' wins ' + total(st[st.result]) + '–' + total(st[st.result === 'player' ? 'banker' : 'player']);
+    logPayout(deltas, i => { const b = bet(i); return `Hand ${st.hand}: ${b.amt && b.side ? '$' + b.amt + ' on ' + b.side[0].toUpperCase() + b.side.slice(1) : 'side bets'} · ${resTxt}`; });
     toast(deltas.map((d, i) => d ? `${names[i] || 'P' + (i + 1)} ${gmoney(d)}` : '').filter(Boolean).join(' · '));
   }
   function betsHtml() {
@@ -540,7 +551,7 @@ body.panel .paidrow button{margin-left:auto}
     if (b.id === 'toggle') { st.settings.show = !st.settings.show; save(); return; }
     if (b.dataset.bside) { const [i, k] = b.dataset.bside.split(':'); const x = bet(+i); x.side = x.side === k ? null : k; save(); return; }
     if (b.id === 'clearbets') { st.bets = []; save(); return; }
-    if (b.id === 'undopay') { if (st.paid) { applyToBoard(st.paid.deltas, -1); st.paid = null; save(); toast('Payout undone'); } return; }
+    if (b.id === 'undopay') { if (st.paid) { applyToBoard(st.paid.deltas, -1); logPayout(st.paid.deltas.map(d => -d), 'undo payout (hand ' + st.paid.hand + ')'); st.paid = null; save(); toast('Payout undone'); } return; }
     if (b.id === 'ctl') {
       try {
         const r = await fetch('/api/ctl-link?app=baccarat&k=' + PKEY, { cache: 'no-store' }); const j = await r.json();

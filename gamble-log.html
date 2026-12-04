@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>akaoutlaw · Session log</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:Archivo,system-ui,sans-serif;font-weight:700;font-size:14px;color:#fff;background:#1E1A34;min-height:100vh;
+  --tile:rgba(255,255,255,.07);--tile2:rgba(255,255,255,.13);--muted:#a99cc0;--line:rgba(255,255,255,.09)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(125deg,#1E1A34 0%,#2b1f5c 22%,#1E1A34 45%,#3a1d63 68%,#15122a 85%,#1E1A34 100%)}
+.wrap{max-width:1240px;margin:0 auto;padding:16px 18px 50px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.top h1{font-weight:900;font-size:26px;font-stretch:120%;letter-spacing:-.6px;margin:0 auto 0 4px;line-height:1}
+.top h1 small{display:block;color:var(--muted);font-size:13px;font-weight:700;font-stretch:100%;letter-spacing:0;margin-top:4px}
+a.btn,button,select{font:800 14px Archivo,sans-serif;color:#fff;background:var(--tile);border:0;border-radius:10px;padding:10px 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;height:40px}
+a.btn:hover,button:hover{background:var(--tile2)}
+button.gold{background:#fff;color:#000}
+select{background:rgba(0,0,0,.28);border:1px solid var(--line)}
+select option{background:#1E1A34}
+.live{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.live i{width:8px;height:8px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.2)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-bottom:16px}
+.card{background:rgba(0,0,0,.25);border-radius:16px;padding:14px 16px}
+.card .nm{font-size:15px;font-weight:900}
+.card .net{font-size:34px;font-weight:900;font-stretch:110%;margin-top:4px;font-variant-numeric:tabular-nums}
+.card .sub{color:var(--muted);font-size:12px;margin-top:4px}
+.up{color:#4ade80}.down{color:#f87171}.even{color:#fff}
+.box{background:rgba(0,0,0,.25);border-radius:16px;padding:14px 16px;margin-bottom:16px;overflow-x:auto}
+.box h2{margin:0 0 10px;font-size:16px;font-weight:900}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{text-align:left;color:var(--muted);font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.what{white-space:normal;color:#ddd;font-weight:600;min-width:220px}
+td.num,th.num{text-align:right}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.empty{color:var(--muted);padding:30px;text-align:center}
+.by{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="btn" href="/gamble?panel">← Gamble Board</a>
+    <h1>Session log <small>Every money change from the Gamble Board and Baccarat payouts</small></h1>
+    <span class="live"><i></i>updates live</span>
+    <select id="day" aria-label="Day"></select>
+    <button class="gold" id="csv">Download spreadsheet</button>
+    <button id="del">Delete this day</button>
+  </div>
+  <div class="cards" id="cards"></div>
+  <div class="box" id="games"></div>
+  <div class="box">
+    <h2>Every change</h2>
+    <div class="filters">
+      <select id="fp" aria-label="Filter by player"><option value="">All players</option></select>
+      <select id="fg" aria-label="Filter by game"><option value="">All games</option></select>
+    </div>
+    <div id="list"></div>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const money = v => '$' + Math.abs(Math.round(v)).toLocaleString('en-US');
+  const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + money(v);
+  const cls = v => v > 0 ? 'up' : v < 0 ? 'down' : 'even';
+  const fmtDay = d => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  let data = { days: [], day: null, entries: [] }, picked = null;
+
+  async function load() {
+    try {
+      const r = await fetch('/api/glog' + (picked ? '?day=' + picked : ''), { cache: 'no-store' });
+      if (!r.ok) throw 0;
+      data = await r.json(); if (!picked) picked = data.day;
+      draw();
+    } catch (_) { $('list').innerHTML = '<div class="empty">Couldn\'t load the log.</div>'; }
+  }
+
+  function draw() {
+    const ds = data.days.slice().reverse();
+    $('day').innerHTML = ds.length ? ds.map(d => `<option value="${d}" ${d === picked ? 'selected' : ''}>${fmtDay(d)}</option>`).join('') : '<option>No sessions yet</option>';
+    const E = data.entries;
+    const players = [...new Set(E.map(e => e.p))], games = [...new Set(E.map(e => e.g))];
+    // per player
+    $('cards').innerHTML = players.length ? players.map(p => {
+      const mine = E.filter(e => e.p === p), net = mine.reduce((a, e) => a + e.d, 0), last = mine[mine.length - 1];
+      return `<div class="card"><div class="nm">${esc(p)}</div><div class="net ${cls(net)}">${signed(net)}</div><div class="sub">Now ${money(last.b)} · ${mine.length} change${mine.length === 1 ? '' : 's'}</div></div>`;
+    }).join('') : '';
+    // player x game
+    $('games').innerHTML = players.length ? `<h2>By game</h2><table><thead><tr><th>Player</th>${games.map(g => `<th class="num">${esc(g)}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>
+      ${players.map(p => { const row = games.map(g => E.filter(e => e.p === p && e.g === g).reduce((a, e) => a + e.d, 0)); const t = row.reduce((a, b) => a + b, 0);
+        return `<tr><td>${esc(p)}</td>${row.map(v => `<td class="num ${cls(v)}">${v ? signed(v) : '–'}</td>`).join('')}<td class="num ${cls(t)}"><b>${signed(t)}</b></td></tr>`; }).join('')}
+      </tbody></table>` : '<div class="empty">Nothing logged for this day yet. Every win, loss and payout you enter on the Gamble Board or Baccarat panel shows up here.</div>';
+    // filters
+    const fp = $('fp').value, fg = $('fg').value;
+    $('fp').innerHTML = '<option value="">All players</option>' + players.map(p => `<option ${p === fp ? 'selected' : ''}>${esc(p)}</option>`).join('');
+    $('fg').innerHTML = '<option value="">All games</option>' + games.map(g => `<option ${g === fg ? 'selected' : ''}>${esc(g)}</option>`).join('');
+    const rows = E.filter(e => (!fp || e.p === fp) && (!fg || e.g === fg)).slice().reverse();
+    $('list').innerHTML = rows.length ? `<table><thead><tr><th>Time</th><th>Player</th><th>Game</th><th class="num">Change</th><th class="num">Balance</th><th>What happened</th><th>By</th></tr></thead><tbody>
+      ${rows.map(e => `<tr><td>${new Date(e.t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</td><td>${esc(e.p)}</td><td>${esc(e.g)}</td><td class="num ${cls(e.d)}">${signed(e.d)}</td><td class="num">${money(e.b)}</td><td class="what">${esc(e.h)}</td><td class="by">${esc(e.by || '')}</td></tr>`).join('')}
+      </tbody></table>` : (E.length ? '<div class="empty">No changes match those filters.</div>' : '');
+  }
+
+  $('day').addEventListener('change', e => { picked = e.target.value; load(); });
+  $('fp').addEventListener('change', draw); $('fg').addEventListener('change', draw);
+  $('csv').addEventListener('click', () => {
+    if (!data.entries.length) return;
+    const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const lines = [['Date', 'Time', 'Player', 'Game', 'Change', 'Balance', 'What happened', 'By'].map(q).join(',')]
+      .concat(data.entries.map(e => [picked, new Date(e.t).toLocaleTimeString(), e.p, e.g, e.d, e.b, e.h, e.by || ''].map(q).join(',')));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' }));
+    a.download = `gamble-log-${picked}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+  $('del').addEventListener('click', async () => {
+    if (!picked || !data.entries.length) return;
+    if (!confirm(`Delete the whole log for ${fmtDay(picked)}? This can't be undone.`)) return;
+    await fetch('/api/glog?day=' + picked, { method: 'DELETE' }); picked = null; load();
+  });
+  load();
+  setInterval(() => { if (!document.hidden) load(); }, 10000);
+})();
+</script>
+</body>
+</html>

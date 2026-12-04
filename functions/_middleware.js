@@ -349,6 +349,42 @@ async function sbConfigGet(url, env) {
   const v = await env.IMAGES.get('sbcfg:' + key, { type: 'json', cacheTtl: 30 });
   return v ? json(v.cfg || {}) : json({}, 404);
 }
+// ---------- gambling session log (every money change on the Gamble Board / Baccarat payouts) ----------
+const GLOG_DAY = /^\d{4}-\d{2}-\d{2}$/;
+async function glogPut(request, url, env) {
+  const u = await readSession(request, env);
+  const admin = u && u.login.toLowerCase() === ADMIN(env);
+  const k = url.searchParams.get('k') || '', ck = url.searchParams.get('ck') || '';
+  const viaLink = k && ck && /^[a-z0-9]{6,40}$/i.test(k) && (ck === await ctlSig(env, 'gamble', k) || ck === await ctlSig(env, 'baccarat', k));
+  if (!admin && !viaLink) return json({ error: 'Not allowed' }, 403);
+  if (!env.IMAGES) return json({ error: 'No storage' }, 500);
+  let body; try { body = await request.json(); } catch (_) { return json({ error: 'Bad JSON' }, 400); }
+  const day = String(body.day || ''); if (!GLOG_DAY.test(day)) return json({ error: 'Bad day' }, 400);
+  const str = (v, n) => String(v ?? '').slice(0, n);
+  const entries = (Array.isArray(body.entries) ? body.entries : []).slice(0, 200).map(e => ({
+    t: +e.t || Date.now(), p: str(e.p, 40), d: Math.round((+e.d || 0) * 100) / 100, b: Math.round((+e.b || 0) * 100) / 100, g: str(e.g, 24), h: str(e.h, 140), by: viaLink && !admin ? 'helper' : 'you' }));
+  if (!entries.length) return json({ ok: true });
+  const key = 'glog:' + day;
+  const cur = (await env.IMAGES.get(key, 'json')) || [];
+  await env.IMAGES.put(key, JSON.stringify(cur.concat(entries).slice(-10000)));
+  const days = (await env.IMAGES.get('glog:days', 'json')) || [];
+  if (!days.includes(day)) { days.push(day); days.sort(); await env.IMAGES.put('glog:days', JSON.stringify(days.slice(-400))); }
+  return json({ ok: true, count: cur.length + entries.length });
+}
+async function glogGet(url, env) {
+  const days = (await env.IMAGES.get('glog:days', 'json')) || [];
+  const day = GLOG_DAY.test(url.searchParams.get('day') || '') ? url.searchParams.get('day') : days[days.length - 1];
+  const entries = day ? ((await env.IMAGES.get('glog:' + day, 'json')) || []) : [];
+  return json({ days, day: day || null, entries });
+}
+async function glogDelete(url, env) {
+  const day = url.searchParams.get('day') || ''; if (!GLOG_DAY.test(day)) return json({ error: 'Bad day' }, 400);
+  await env.IMAGES.delete('glog:' + day);
+  const days = ((await env.IMAGES.get('glog:days', 'json')) || []).filter(d => d !== day);
+  await env.IMAGES.put('glog:days', JSON.stringify(days));
+  return json({ ok: true });
+}
+
 async function sbConfigPut(request, url, env, me) {
   const key = (url.searchParams.get('key') || '').toUpperCase();
   if (!SBKEY.test(key) || !env.IMAGES) return json({ error: 'bad key' }, 400);
@@ -397,6 +433,11 @@ export async function onRequest({ request, env, next }) {
     if (path === '/api/sb-config' && request.method === 'POST') return sbConfigPut(request, url, env, me);
     if (path === '/api/clip' || path.startsWith('/api/clip/')) return clipApi(request, url, env, path, me);
     if (isReplay && path !== '/api/upload') return toReplay(request, env, me);
+    if (path === '/api/glog') {
+      if (!me.admin) return json({ error: 'Admin only' }, 403);
+      if (request.method === 'DELETE') return glogDelete(url, env);
+      return glogGet(url, env);
+    }
     if (path === '/api/ctl-link') {
       if (!me.admin) return json({ error: 'Admin only' }, 403);
       const app = url.searchParams.get('app'), k = url.searchParams.get('k') || '';
@@ -404,7 +445,7 @@ export async function onRequest({ request, env, next }) {
       return json({ ck: await ctlSig(env, app, k) });
     }
     if (path.startsWith('/api/')) return imageApi(request, url, env, path, me);
-    if (/^\/(gamble|baccarat)(\.html)?$/.test(path) && !me.admin) return html(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0d11;color:#eee;font:800 18px Montserrat,system-ui,sans-serif"><div style="text-align:center">This tool isn't ready yet.<br><a href="/" style="color:#9aa;font-size:14px">← Home</a></div>`, 403);
+    if (/^\/(gamble|baccarat|gamble-log)(\.html)?$/.test(path) && !me.admin) return html(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0d0d11;color:#eee;font:800 18px Montserrat,system-ui,sans-serif"><div style="text-align:center">This tool isn't ready yet.<br><a href="/" style="color:#9aa;font-size:14px">← Home</a></div>`, 403);
     const app = host === 'cards.' + ROOT ? 'cards' : (path === '/sports' || path === '/sports.html') ? 'sports' : null;
     if (isHome && (path === '/' || path === '/index.html')) return withHead(await env.ASSETS.fetch(new Request(new URL('/home', url), request)), env, me, null);
     return withHead(await next(), env, me, app);
@@ -432,6 +473,8 @@ export async function onRequest({ request, env, next }) {
     // the scoreboard OBS overlay is public; its key picks the settings. Never let OBS/browsers keep an old copy.
     const r = await next(); const h = new Headers(r.headers); h.set('cache-control', 'no-cache');
     return new Response(r.body, { status: r.status, headers: h });
+  } else if (path === '/api/glog' && request.method === 'POST') {
+    return glogPut(request, url, env);
   } else if (/^\/(gamble|baccarat)(\.html)?$/.test(path) && (!url.searchParams.has('panel') || await ctlOk(env, path, url))) {
     // work-in-progress overlays: the OBS overlay itself is public (shows nothing until the panel sends it something), the ?panel is admin only
     const r = await next(); const h = new Headers(r.headers); h.set('cache-control', 'no-cache');

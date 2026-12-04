@@ -185,6 +185,7 @@ body.panel .empty-hand{color:var(--muted)}
 body.panel .mini.down::after{color:var(--muted)}
 </style>
 <style>body.panel .showbar{display:flex;align-items:center;gap:12px;margin-top:16px;padding:14px 16px;border-radius:16px;background:rgba(0,0,0,.25)}body.panel .showbar button{padding:12px 20px;font-size:15px}body.panel .showbar .hint{margin:0}</style>
+<style>body.panel .gamepick{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--muted)}body.panel .gamepick select{padding:9px 10px}</style>
 </head>
 <body>
 <div id="stage"><div id="slots"></div></div>
@@ -209,7 +210,7 @@ body.panel .mini.down::after{color:var(--muted)}
     settings: {
       scale:1, sort:false,
       anchor:'top-center', startPos:'off', showNet:true, startLabel:'Start',
-      currency:'$', bigWin:5000, coins:true, font:'classic', layout:'row', subSize:14, edge:0, colorMoney:true, colorMode:'simple',
+      game:'Baccarat', currency:'$', bigWin:5000, coins:true, font:'classic', layout:'row', subSize:14, edge:0, colorMoney:true, colorMode:'simple',
     },
   };
 
@@ -479,9 +480,30 @@ body.panel .mini.down::after{color:var(--muted)}
     refreshMoney();
   }
   function snapshot() { history.push(state.players.map(p => [p.money, p.start])); if (history.length > 50) history.shift(); }
-  function changeMoney(i, fn) {
+  /* ---------- session log: every money change goes to the log page (/gamble-log) ---------- */
+  const GAMES = ['Baccarat', 'Blackjack', 'Roulette', 'Slots', 'Craps', 'Poker', 'Other'];
+  const logQ = []; let logT = 0;
+  const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  function logMoney(i, d, how) {
+    if (!d) return;
+    const p = state.players[i];
+    logQ.push({ t: Date.now(), p: p.name || 'Player ' + (i + 1), d, b: +p.money || 0, g: state.settings.game || 'Other', h: how || '' });
+    clearTimeout(logT); logT = setTimeout(flushLog, 2500);
+  }
+  function flushLog() {
+    if (!logQ.length) return;
+    const entries = logQ.splice(0, 200);
+    const q = CK ? '?k=' + encodeURIComponent(PKEY) + '&ck=' + encodeURIComponent(CK) : '';
+    fetch('/api/glog' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ day: today(), entries }), keepalive: true })
+      .then(r => { if (!r.ok) throw 0; }).catch(() => { logQ.unshift(...entries); clearTimeout(logT); logT = setTimeout(flushLog, 15000); });
+    if (logQ.length) logT = setTimeout(flushLog, 1000);
+  }
+  window.addEventListener('pagehide', flushLog);
+  function changeMoney(i, fn, how) {
     snapshot();
-    state.players[i].money = Math.round(fn(+state.players[i].money || 0));
+    const before = +state.players[i].money || 0;
+    state.players[i].money = Math.round(fn(before));
+    logMoney(i, state.players[i].money - before, how);
     save();
   }
 
@@ -494,6 +516,8 @@ body.panel .mini.down::after{color:var(--muted)}
       <div class="top">
         <a class="backhome" href="/">← Home</a>
         <div class="ttl"><img src="https://unavatar.io/twitch/akaoutlaw" alt=""><div><h1>Gamble Board <em class="wipt">ADMIN · WIP</em></h1><small>Players, money and headshots</small></div></div>
+        <label class="gamepick">Game <select data-s="game">${GAMES.map(g => `<option ${ (st.game || 'Baccarat') === g ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
+        ${CK ? '' : '<a class="backhome" href="/gamble-log">Session log</a>'}
         <button id="undo">↶ Undo</button>
         <button id="resetAll" class="gold" title="Set everyone's money back to their starting value">Reset to start</button>
       </div>
@@ -640,8 +664,8 @@ body.panel .mini.down::after{color:var(--muted)}
   panel.addEventListener('click', async e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.theme) { state.settings.theme = b.dataset.theme; save(); render(); return; }
-    if (b.id === 'undo') { const h = history.pop(); if (!h) return toast('Nothing to undo'); h.forEach(([m, s], i) => { state.players[i].money = m; state.players[i].start = s; }); save(); render(); return toast('Undone'); }
-    if (b.id === 'resetAll') { snapshot(); state.players.forEach(p => p.money = +p.start || 0); save(); return toast('Back to starting values'); }
+    if (b.id === 'undo') { const h = history.pop(); if (!h) return toast('Nothing to undo'); h.forEach(([m, s], i) => { logMoney(i, m - (+state.players[i].money || 0), 'undo'); state.players[i].money = m; state.players[i].start = s; }); save(); render(); return toast('Undone'); }
+    if (b.id === 'resetAll') { snapshot(); state.players.forEach((p, i) => { const d = (+p.start || 0) - (+p.money || 0); p.money = +p.start || 0; logMoney(i, d, 'reset everyone to start'); }); save(); return toast('Back to starting values'); }
     if (b.id === 'toggleShow') { state.settings.show = state.settings.show === false; save(); render(); return toast(state.settings.show ? 'Overlay showing' : 'Overlay hidden'); }
     if (b.id === 'ctl') {
       try {
@@ -660,18 +684,18 @@ body.panel .mini.down::after{color:var(--muted)}
     if (b.id === 'copy') { const u = document.getElementById('ourl'); u.select(); try { await navigator.clipboard.writeText(u.value); } catch (_) { document.execCommand('copy'); } return toast('Copied'); }
     const pc = b.closest('.pc'); if (!pc) return;
     const i = +pc.dataset.i, p = state.players[i];
-    if (b.dataset.q) return changeMoney(i, m => m + +b.dataset.q);
+    if (b.dataset.q) return changeMoney(i, m => m + +b.dataset.q, 'quick ' + (+b.dataset.q > 0 ? '+' : '') + b.dataset.q);
     const amtEl = pc.querySelector('[data-k=amt]');
     const amt = Math.round(Math.abs(+amtEl.value || 0));
     const act = b.dataset.act;
     if (act === 'add' || act === 'sub' || act === 'set') {
       if (!amtEl.value) return amtEl.focus();
-      if (act === 'add') changeMoney(i, m => m + amt);
-      if (act === 'sub') changeMoney(i, m => m - amt);
-      if (act === 'set') changeMoney(i, () => +amtEl.value);
+      if (act === 'add') changeMoney(i, m => m + amt, 'won');
+      if (act === 'sub') changeMoney(i, m => m - amt, 'lost');
+      if (act === 'set') changeMoney(i, () => +amtEl.value, 'set to exact amount');
       amtEl.value = '';
     }
-    if (act === 'tostart') changeMoney(i, () => +p.start || 0);
+    if (act === 'tostart') changeMoney(i, () => +p.start || 0, 'reset to start');
     if (act === 'clearimg') { p.img = ''; save(); render(); }
     if (act === 'twitch') {
       const v = pc.querySelector('[data-k=img]').value.trim() || p.name.trim();
