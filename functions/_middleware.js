@@ -362,7 +362,7 @@ async function glogPut(request, url, env) {
   const day = String(body.day || ''); if (!GLOG_DAY.test(day)) return json({ error: 'Bad day' }, 400);
   const str = (v, n) => String(v ?? '').slice(0, n);
   const entries = (Array.isArray(body.entries) ? body.entries : []).slice(0, 200).map(e => ({
-    t: +e.t || Date.now(), p: str(e.p, 40), d: Math.round((+e.d || 0) * 100) / 100, b: Math.round((+e.b || 0) * 100) / 100, g: str(e.g, 24), h: str(e.h, 140), by: viaLink && !admin ? 'helper' : 'you' }));
+    t: +e.t || Date.now(), p: str(e.p, 40), d: Math.round((+e.d || 0) * 100) / 100, b: Math.round((+e.b || 0) * 100) / 100, g: str(e.g, 24), h: str(e.h, 140), w: Math.max(0, Math.round((+e.w || 0) * 100) / 100), by: viaLink && !admin ? 'helper' : 'you' }));
   if (!entries.length) return json({ ok: true });
   const key = 'glog:' + day;
   const cur = (await env.IMAGES.get(key, 'json')) || [];

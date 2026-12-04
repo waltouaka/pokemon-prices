@@ -429,7 +429,9 @@ body.panel .paidrow button{margin-left:auto}
   function logPayout(deltas, how) {
     const g = gload(); if (!g || !g.players) return;
     const d0 = new Date(), day = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0') + '-' + String(d0.getDate()).padStart(2, '0');
-    const entries = deltas.map((d, i) => d ? { t: Date.now(), p: g.players[i]?.name || 'Player ' + (i + 1), d, b: +g.players[i]?.money || 0, g: 'Baccarat', h: typeof how === 'function' ? how(i) : how } : null).filter(Boolean);
+    const undo = typeof how === 'string' && how.startsWith('undo');
+    const entries = deltas.map((d, i) => { if (!d) return null; const b = bet(i); const w = undo ? 0 : (+b.amt || 0) * (b.side ? 1 : 0) + (st.settings.pairs ? (+b.pp || 0) + (+b.bp || 0) : 0);
+      return { t: Date.now(), p: g.players[i]?.name || 'Player ' + (i + 1), d, b: +g.players[i]?.money || 0, g: 'Baccarat', h: typeof how === 'function' ? how(i) : how, w: undo ? -w : w }; }).filter(Boolean);
     if (!entries.length) return;
     const q = CK ? '?k=' + encodeURIComponent(PKEY) + '&ck=' + encodeURIComponent(CK) : '';
     fetch('/api/glog' + q, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ day, entries }), keepalive: true }).catch(() => {});

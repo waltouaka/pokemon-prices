@@ -50,6 +50,7 @@ td.num,th.num{text-align:right}
     <button class="gold" id="csv">Download spreadsheet</button>
     <button id="del">Delete this day</button>
   </div>
+  <div class="box" id="recapbox"></div>
   <div class="cards" id="cards"></div>
   <div class="box" id="games"></div>
   <div class="box">
@@ -61,6 +62,7 @@ td.num,th.num{text-align:right}
     <div id="list"></div>
   </div>
 </div>
+<script src="/relay.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -96,6 +98,7 @@ td.num,th.num{text-align:right}
         return `<tr><td>${esc(p)}</td>${row.map(v => `<td class="num ${cls(v)}">${v ? signed(v) : '–'}</td>`).join('')}<td class="num ${cls(t)}"><b>${signed(t)}</b></td></tr>`; }).join('')}
       </tbody></table>` : '<div class="empty">Nothing logged for this day yet. Every win, loss and payout you enter on the Gamble Board or Baccarat panel shows up here.</div>';
     // filters
+    drawRecapBox();
     const fp = $('fp').value, fg = $('fg').value;
     $('fp').innerHTML = '<option value="">All players</option>' + players.map(p => `<option ${p === fp ? 'selected' : ''}>${esc(p)}</option>`).join('');
     $('fg').innerHTML = '<option value="">All games</option>' + games.map(g => `<option ${g === fg ? 'selected' : ''}>${esc(g)}</option>`).join('');
@@ -104,6 +107,61 @@ td.num,th.num{text-align:right}
       ${rows.map(e => `<tr><td>${new Date(e.t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })}</td><td>${esc(e.p)}</td><td>${esc(e.g)}</td><td class="num ${cls(e.d)}">${signed(e.d)}</td><td class="num">${money(e.b)}</td><td class="what">${esc(e.h)}</td><td class="by">${esc(e.by || '')}</td></tr>`).join('')}
       </tbody></table>` : (E.length ? '<div class="empty">No changes match those filters.</div>' : '');
   }
+
+  /* ---------- recap: stats for the day, and a card you can put on stream ---------- */
+  const NOT_PLAY = h => /^(undo|reset|set to)/i.test(h || '');
+  function stats() {
+    const E = data.entries, players = [...new Set(E.map(e => e.p))];
+    const plays = E.filter(e => !NOT_PLAY(e.h));
+    const rows = players.map(p => {
+      const mine = E.filter(e => e.p === p), pl = mine.filter(e => !NOT_PLAY(e.h));
+      const wins = pl.filter(e => e.d > 0), losses = pl.filter(e => e.d < 0);
+      const games = {}; mine.forEach(e => games[e.g] = (games[e.g] || 0) + e.d);
+      const bestG = Object.entries(games).sort((a, b) => b[1] - a[1])[0];
+      const bal = mine.map(e => e.b);
+      return { p, net: mine.reduce((a, e) => a + e.d, 0), win: wins.length ? Math.max(...wins.map(e => e.d)) : 0, loss: losses.length ? Math.min(...losses.map(e => e.d)) : 0,
+        wins: wins.length, losses: losses.length, end: mine[mine.length - 1].b, peak: Math.max(...bal), low: Math.min(...bal),
+        wagered: mine.reduce((a, e) => a + (+e.w || 0), 0), bestGame: bestG ? bestG[0] : '' };
+    }).sort((a, b) => b.net - a.net);
+    const bigW = plays.filter(e => e.d > 0).sort((a, b) => b.d - a.d)[0], bigL = plays.filter(e => e.d < 0).sort((a, b) => a.d - b.d)[0];
+    return { rows, plays: plays.length, wagered: rows.reduce((a, r) => a + r.wagered, 0),
+      hi: { mvp: rows[0] ? { p: rows[0].p, v: rows[0].net } : null, win: bigW ? { p: bigW.p, v: bigW.d, g: bigW.g } : null, loss: bigL ? { p: bigL.p, v: bigL.d, g: bigL.g } : null } };
+  }
+  function drawRecapBox() {
+    if (!data.entries.length) { $('recapbox').innerHTML = ''; return; }
+    const S = stats(), h = S.hi;
+    const showing = (gstate()?.recap || {}).show;
+    $('recapbox').innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><h2 style="margin:0 auto 0 0">Recap</h2>
+        <button class="gold" id="showRecap">${showing ? 'Update recap on stream' : 'Show recap on stream'}</button>${showing ? '<button id="hideRecap">Hide recap</button>' : ''}</div>
+      <div class="cards" style="margin:0 0 12px">
+        <div class="card"><div class="sub">MVP</div><div class="net ${cls(h.mvp?.v || 0)}">${h.mvp ? signed(h.mvp.v) : '–'}</div><div class="sub">${esc(h.mvp?.p || '')}</div></div>
+        <div class="card"><div class="sub">Biggest win</div><div class="net up">${h.win ? signed(h.win.v) : '–'}</div><div class="sub">${h.win ? esc(h.win.p + ' · ' + h.win.g) : ''}</div></div>
+        <div class="card"><div class="sub">Biggest loss</div><div class="net down">${h.loss ? signed(h.loss.v) : '–'}</div><div class="sub">${h.loss ? esc(h.loss.p + ' · ' + h.loss.g) : ''}</div></div>
+        <div class="card"><div class="sub">${S.wagered ? 'Wagered (tracked bets)' : 'Wins + losses'}</div><div class="net even">${S.wagered ? money(S.wagered) : S.plays}</div><div class="sub">${S.wagered ? S.plays + ' wins + losses' : 'enter bets in Baccarat to track wagers'}</div></div>
+      </div>
+      <table><thead><tr><th>Player</th><th class="num">Net</th><th class="num">Biggest win</th><th class="num">Biggest loss</th><th class="num">W / L</th><th class="num">Peak</th><th class="num">Lowest</th><th class="num">Wagered</th><th>Best game</th></tr></thead><tbody>
+      ${S.rows.map(r => `<tr><td>${esc(r.p)}</td><td class="num ${cls(r.net)}"><b>${signed(r.net)}</b></td><td class="num up">${r.win ? signed(r.win) : '–'}</td><td class="num down">${r.loss ? signed(r.loss) : '–'}</td><td class="num">${r.wins} / ${r.losses}</td><td class="num">${money(r.peak)}</td><td class="num">${money(r.low)}</td><td class="num">${r.wagered ? money(r.wagered) : '–'}</td><td>${esc(r.bestGame)}</td></tr>`).join('')}
+      </tbody></table>
+      <div class="by" style="margin-top:8px">Undos, resets and exact-amount sets count toward net but not toward biggest win / loss or W / L. Wagered only counts bets entered in the Baccarat panel.</div>`;
+  }
+  // the recap goes on stream through the Gamble Board overlay (same OBS source)
+  const GKEY = 'akaGamble.v4';
+  const gstate = () => { try { return JSON.parse(localStorage.getItem(GKEY)); } catch (_) { return null; } };
+  function pushBoard(g) {
+    g.ts = Date.now(); localStorage.setItem(GKEY, JSON.stringify(g));
+    try { const bc = new BroadcastChannel('akaGamble'); bc.postMessage(g); bc.close(); } catch (_) {}
+    const k = localStorage.getItem(GKEY + '.relay'); try { if (k && window.Relay) Relay.pub('akaoutlaw/akaGamble/' + k, g, { retain: true }); } catch (_) {}
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'showRecap') {
+      const g = gstate(); if (!g) return alert('Open the Gamble Board panel once in this browser first.');
+      const S = stats();
+      g.recap = { show: true, title: 'SESSION RECAP', date: fmtDay(picked), hi: S.hi, plays: S.plays, wagered: S.wagered, rows: S.rows.slice(0, 6).map(r => ({ p: r.p, net: r.net, win: r.win, end: r.end })) };
+      pushBoard(g); drawRecapBox();
+    }
+    if (b.id === 'hideRecap') { const g = gstate(); if (g && g.recap) { g.recap.show = false; pushBoard(g); } drawRecapBox(); }
+  });
 
   $('day').addEventListener('change', e => { picked = e.target.value; load(); });
   $('fp').addEventListener('change', draw); $('fg').addEventListener('change', draw);

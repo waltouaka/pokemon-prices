@@ -16,6 +16,27 @@
   #stage { position:fixed; inset:0; display:flex; padding:var(--edge,0px); pointer-events:none; }
   #slots { display:flex; gap:18px; }
   #stage { transition:opacity .35s ease; }
+  /* end-of-stream recap card */
+  #recap { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; opacity:0; transform:scale(.96); transition:opacity .45s ease, transform .45s cubic-bezier(.2,1.2,.4,1); }
+  #recap.show { opacity:1; transform:none; }
+  body.panel #recap { display:none; }
+  .rc { width:1080px; background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%),#212121; border-radius:28px; padding:40px 46px; box-shadow:0 24px 60px rgba(0,0,0,.6); color:#fff; font-family:var(--fmoney,'Montserrat'),sans-serif; }
+  .rc-top { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:26px; }
+  .rc-top h2 { margin:0; font-family:var(--fname,'Anton'),Impact,sans-serif; font-weight:400; font-size:58px; letter-spacing:1px; line-height:1; }
+  .rc-top span { color:#9a9a9a; font-weight:800; font-size:20px; letter-spacing:.06em; text-transform:uppercase; }
+  .rc-hi { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:24px; }
+  .rc-hi div { background:rgba(255,255,255,.05); border-radius:18px; padding:16px 18px; }
+  .rc-hi small { display:block; color:#9a9a9a; font-weight:900; font-size:14px; letter-spacing:.08em; text-transform:uppercase; }
+  .rc-hi b { display:block; font-size:34px; font-weight:900; margin-top:6px; line-height:1.05; }
+  .rc-hi i { display:block; font-style:normal; color:#cfcfcf; font-weight:800; font-size:15px; margin-top:4px; }
+  .rc-row { display:grid; grid-template-columns:76px minmax(0,1fr) 200px 190px 190px; align-items:center; gap:16px; padding:12px 0; border-top:1px solid rgba(255,255,255,.08); }
+  .rc-row.head { border-top:0; padding:0 0 4px; color:#8a8a8a; font-weight:900; font-size:13px; letter-spacing:.08em; text-transform:uppercase; }
+  .rc-pfp { width:64px; height:64px; border-radius:50%; overflow:hidden; border:3px solid #fff; display:grid; place-items:center; background:#2c2c2c; font-family:var(--fname,'Anton'),sans-serif; font-size:24px; }
+  .rc-pfp img { width:100%; height:100%; object-fit:cover; }
+  .rc-nm { font-family:var(--fname,'Anton'),Impact,sans-serif; font-size:32px; letter-spacing:.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:uppercase; }
+  .rc-net { font-size:38px; font-weight:900; text-align:right; }
+  .rc-sm { font-size:20px; font-weight:800; text-align:right; color:#d4d4d4; }
+  .rc .up { color:#4ade80; } .rc .down { color:#f87171; }
   #stage.hide { opacity:0; }
   /* layouts: side by side (default), stacked, stacked together (one joined block), 2 x 2 */
   #slots.l-stack { flex-direction:column; gap:12px; }
@@ -186,9 +207,11 @@ body.panel .mini.down::after{color:var(--muted)}
 </style>
 <style>body.panel .showbar{display:flex;align-items:center;gap:12px;margin-top:16px;padding:14px 16px;border-radius:16px;background:rgba(0,0,0,.25)}body.panel .showbar button{padding:12px 20px;font-size:15px}body.panel .showbar .hint{margin:0}</style>
 <style>body.panel .gamepick{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--muted)}body.panel .gamepick select{padding:9px 10px}</style>
+<style>@keyframes pfUp{0%{color:#5dff8f;transform:scale(1.08)}100%{transform:none}}@keyframes pfDown{0%{color:#ff6b6b;transform:scale(.95)}100%{transform:none}}body.panel .pc-money.flash-up{animation:pfUp .6s ease-out}body.panel .pc-money.flash-down{animation:pfDown .6s ease-out}</style>
 </head>
 <body>
 <div id="stage"><div id="slots"></div></div>
+<div id="recap" aria-live="polite"></div>
 <div id="panel"></div>
 <div class="toast" id="toast"></div>
 
@@ -222,6 +245,8 @@ body.panel .mini.down::after{color:var(--muted)}
         const d = clone(DEFAULT);
         d.settings = Object.assign(d.settings, s.settings || {});
         d.players = d.players.map((p, i) => Object.assign(p, s.players[i] || {}));
+        if (s.recap) d.recap = s.recap;
+        if (s.ts) d.ts = s.ts;
         return d;
       }
     } catch (e) {}
@@ -365,8 +390,31 @@ body.panel .mini.down::after{color:var(--muted)}
     const refitAll = () => slots.forEach(s => { if (s.shown !== null) { fitMoney(s, [s.target ?? s.shown]); drawMoney(s, s.shown); } fitSub(s); });
     if (document.fonts) { document.fonts.ready.then(refitAll); document.fonts.addEventListener('loadingdone', refitAll); }
     window.addEventListener('resize', refitAll);
+    const recapEl = document.getElementById('recap');
+    function drawRecap(state) {
+      const R = state.recap;
+      recapEl.classList.toggle('show', !!(R && R.show));
+      if (!R || !R.show) return;
+      const cur = state.settings.currency || '$';
+      const m = v => (v < 0 ? '−' : '') + cur + Math.abs(Math.round(v)).toLocaleString('en-US');
+      const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + cur + Math.abs(Math.round(v)).toLocaleString('en-US');
+      const pfpOf = name => { const p = state.players.find(x => (x.name || '') === name); return p && p.img ? `<img src="${esc(p.img)}" alt="">` : esc(initials(name)); };
+      const hi = R.hi || {};
+      recapEl.innerHTML = `<div class="rc">
+        <div class="rc-top"><h2>${esc(R.title || 'SESSION RECAP')}</h2><span>${esc(R.date || '')}</span></div>
+        <div class="rc-hi">
+          <div><small>MVP</small><b class="${(hi.mvp?.v || 0) >= 0 ? 'up' : 'down'}">${hi.mvp ? sg(hi.mvp.v) : '–'}</b><i>${esc(hi.mvp?.p || '')}</i></div>
+          <div><small>Biggest win</small><b class="up">${hi.win ? sg(hi.win.v) : '–'}</b><i>${esc(hi.win ? hi.win.p + ' · ' + hi.win.g : '')}</i></div>
+          <div><small>Biggest loss</small><b class="down">${hi.loss ? sg(hi.loss.v) : '–'}</b><i>${esc(hi.loss ? hi.loss.p + ' · ' + hi.loss.g : '')}</i></div>
+          <div><small>${R.wagered ? 'Wagered' : 'Hands / spins'}</small><b>${R.wagered ? m(R.wagered) : (R.plays || 0)}</b><i>${R.wagered ? 'tracked bets' : 'wins + losses'}</i></div>
+        </div>
+        <div class="rc-row head"><span></span><span>Player</span><span style="text-align:right">Net</span><span style="text-align:right">Biggest win</span><span style="text-align:right">Ended with</span></div>
+        ${(R.rows || []).map(r => `<div class="rc-row"><span class="rc-pfp">${pfpOf(r.p)}</span><span class="rc-nm">${esc(r.p)}</span><span class="rc-net ${r.net > 0 ? 'up' : r.net < 0 ? 'down' : ''}">${sg(r.net)}</span><span class="rc-sm">${r.win ? sg(r.win) : '–'}</span><span class="rc-sm">${m(r.end)}</span></div>`).join('')}
+      </div>`;
+    }
     function apply(state, animate) {
       const st = state.settings; window.__gst = st;
+      drawRecap(state);
       const F = FONTS[st.font] || FONTS.classic;
       document.body.style.setProperty('--fname', `'${F[0]}'`);
       document.body.style.setProperty('--fmoney', `'${F[1]}'`);
@@ -597,18 +645,35 @@ body.panel .mini.down::after{color:var(--muted)}
           <label class="chk"><input type="checkbox" data-s="sort" ${st.sort?'checked':''}> Auto-sort by money (cards swap places)</label>
         </div>
       </details>
-      <div class="showbar"><button id="toggleShow" class="${st.show === false ? 'gold' : ''}">${st.show === false ? 'Show overlay' : 'Hide overlay'}</button>
+      <div class="showbar">${state.recap && state.recap.show ? '<button id="hideRecap" class="gold">Hide recap</button>' : ''}<button id="toggleShow" class="${st.show === false ? 'gold' : ''}">${st.show === false ? 'Show overlay' : 'Hide overlay'}</button>
         <span class="hint">${st.show === false ? 'The board is hidden on stream right now.' : 'The board is showing on stream.'}</span></div>`;
     refreshMoney();
     fitPreview();
   }
 
+  // the panel's numbers count up / down too (same feel as the overlay)
+  const panelShown = {}, panelRaf = {};
+  function countTo(i, el, v, cur) {
+    const from = panelShown[i] ?? v;
+    cancelAnimationFrame(panelRaf[i]);
+    if (from === v) { el.textContent = money(v, cur); panelShown[i] = v; return; }
+    const t0 = performance.now(), dur = Math.min(1100, 350 + Math.abs(v - from) / 20);
+    el.classList.remove('flash-up', 'flash-down'); void el.offsetWidth; el.classList.add(v > from ? 'flash-up' : 'flash-down');
+    const step = now => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+      const x = from + (v - from) * e; panelShown[i] = x;
+      const live = panel.querySelector(`.pc[data-i="${i}"] [data-k=money]`) || el;
+      live.textContent = money(x, cur);
+      if (k < 1) panelRaf[i] = requestAnimationFrame(step); else panelShown[i] = v;
+    };
+    panelRaf[i] = requestAnimationFrame(step);
+  }
   function refreshMoney() {
     const cur = state.settings.currency;
     panel.querySelectorAll('.pc').forEach(pc => {
       const p = state.players[+pc.dataset.i], v = +p.money || 0, net = v - (+p.start || 0);
       const el = pc.querySelector('[data-k=money]');
-      el.textContent = money(v, cur);
+      countTo(+pc.dataset.i, el, v, cur);
       el.classList.toggle('neg', v < 0);
       const n = pc.querySelector('[data-k=net]');
       n.textContent = net === 0 ? 'Even with start' : (net > 0 ? '+' : '−') + money(Math.abs(net), cur) + ' from start';
@@ -666,6 +731,7 @@ body.panel .mini.down::after{color:var(--muted)}
     if (b.dataset.theme) { state.settings.theme = b.dataset.theme; save(); render(); return; }
     if (b.id === 'undo') { const h = history.pop(); if (!h) return toast('Nothing to undo'); h.forEach(([m, s], i) => { logMoney(i, m - (+state.players[i].money || 0), 'undo'); state.players[i].money = m; state.players[i].start = s; }); save(); render(); return toast('Undone'); }
     if (b.id === 'resetAll') { snapshot(); state.players.forEach((p, i) => { const d = (+p.start || 0) - (+p.money || 0); p.money = +p.start || 0; logMoney(i, d, 'reset everyone to start'); }); save(); return toast('Back to starting values'); }
+    if (b.id === 'hideRecap') { if (state.recap) state.recap.show = false; save(); render(); return toast('Recap hidden'); }
     if (b.id === 'toggleShow') { state.settings.show = state.settings.show === false; save(); render(); return toast(state.settings.show ? 'Overlay showing' : 'Overlay hidden'); }
     if (b.id === 'ctl') {
       try {
