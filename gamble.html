@@ -17,6 +17,21 @@
   #slots { display:flex; gap:18px; }
   #stage { transition:opacity .35s ease; }
   /* end-of-stream recap card */
+  /* Road to $1,000,000: everyone's money together, with a progress bar (?view=goal, or on the board) */
+  #goal { position:fixed; left:var(--edge,0px); bottom:var(--edge,0px); transform:scale(var(--gs,1)); transform-origin:left bottom; width:620px; display:none;
+          background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 45%),#212121; border-radius:22px; padding:20px 26px 22px; color:#fff;
+          box-shadow:0 14px 34px rgba(0,0,0,.55); font-family:var(--fmoney,'Montserrat'),sans-serif; }
+  #goal.on { display:block; }
+  body.goal-only #stage { display:none; }
+  .gl-top { display:flex; justify-content:space-between; align-items:baseline; gap:14px; }
+  .gl-title { font-family:var(--fname,'Anton'),Impact,sans-serif; font-size:34px; letter-spacing:1px; text-transform:uppercase; white-space:nowrap; }
+  .gl-pct { font-size:26px; font-weight:900; color:#4ade80; white-space:nowrap; }
+  .gl-num { font-size:56px; font-weight:900; line-height:1.05; margin:4px 0 12px; font-variant-numeric:tabular-nums; text-shadow:0 4px 0 #000; white-space:nowrap; }
+  .gl-num small { font-size:.42em; color:#bdbdbd; font-weight:800; text-shadow:none; margin-left:8px; }
+  .gl-bar { height:22px; border-radius:11px; background:rgba(255,255,255,.1); overflow:hidden; box-shadow:inset 0 2px 4px rgba(0,0,0,.4); }
+  .gl-bar i { display:block; height:100%; width:0; border-radius:11px; background:linear-gradient(90deg,#16a34a,#4ade80); box-shadow:0 0 16px rgba(74,222,128,.6); transition:width 1s cubic-bezier(.2,.9,.3,1); }
+  .gl-sub { margin-top:10px; font-size:18px; font-weight:800; color:#d4d4d4; white-space:nowrap; }
+  body.panel #goal { display:none !important; }
   #recap { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; visibility:hidden; }
   #recap.show { visibility:visible; }
   /* pop up / pop out, sized by the panel's Recap size slider */
@@ -228,6 +243,7 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
 <body>
 <div id="stage"><div id="slots"></div></div>
 <div id="recap" aria-live="polite"></div>
+<div id="goal"><div class="gl-top"><span class="gl-title"></span><span class="gl-pct"></span></div><div class="gl-num"></div><div class="gl-bar"><i></i></div><div class="gl-sub"></div></div>
 <div id="panel"></div>
 <div class="toast" id="toast"></div>
 
@@ -273,6 +289,8 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
   // live updates from anywhere (panel in Chrome, overlay in OBS): the panel publishes to the relay, the overlay listens with ?k=
   const RK = (new URLSearchParams(location.search).get('k') || '').replace(/[^a-z0-9]/gi, '');
   const ONLY_URL = +(new URLSearchParams(location.search).get('only') || 0);   // 1-4: this OBS source shows just that player
+  const GOAL_URL = new URLSearchParams(location.search).get('view') === 'goal';   // this OBS source shows just the Road to $1M bar
+  if (GOAL_URL) document.body.classList.add('goal-only');
   let PKEY = localStorage.getItem(KEY + '.relay');
   if (!PKEY) { PKEY = Math.random().toString(36).slice(2, 12); localStorage.setItem(KEY + '.relay', PKEY); }
   const TOPIC = 'akaoutlaw/' + CHANNEL + '/';
@@ -447,9 +465,31 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
         recapEl.classList.remove('pop'); void recapEl.offsetWidth; recapEl.classList.add('pop');
       }
     }
+    // Road to the goal: total of everyone's money (or everyone's winnings), counting up / down smoothly
+    const goalEl = document.getElementById('goal'); let goalShown = null, goalRaf = 0;
+    function drawGoal(state) {
+      const st = state.settings, on = GOAL_URL || st.goalOnBoard;
+      goalEl.classList.toggle('on', !!on); if (!on) return;
+      const cur = st.currency || '$', target = Math.max(1, +st.goalAmount || 1000000);
+      const total = state.players.reduce((a, p) => a + (st.goalCounts === 'winnings' ? (+p.money || 0) - (+p.start || 0) : (+p.money || 0)), 0);
+      const fmt = v => (v < 0 ? '−' : '') + cur + Math.abs(Math.round(v)).toLocaleString('en-US');
+      document.body.style.setProperty('--gs', +st.goalScale || 1);
+      goalEl.querySelector('.gl-title').textContent = st.goalTitle || ('Road to ' + fmt(target));
+      const pct = Math.max(0, Math.min(100, total / target * 100));
+      goalEl.querySelector('.gl-pct').textContent = (pct >= 100 ? 'GOAL HIT! ' : '') + (pct < 10 ? pct.toFixed(1) : Math.floor(pct)) + '%';
+      goalEl.querySelector('.gl-bar i').style.width = pct + '%';
+      goalEl.querySelector('.gl-sub').textContent = pct >= 100 ? 'We did it.' : fmt(target - total) + ' to go' + (st.goalCounts === 'winnings' ? ' · counting everyone\'s winnings' : ' · everyone\'s money combined');
+      const numEl = goalEl.querySelector('.gl-num'), from = goalShown ?? total;
+      cancelAnimationFrame(goalRaf);
+      const t0 = performance.now(), dur = from === total ? 0 : Math.min(1400, 400 + Math.abs(total - from) / 50);
+      const step = now => { const k = dur ? Math.min(1, (now - t0) / dur) : 1, e = 1 - Math.pow(1 - k, 3), x = from + (total - from) * e; goalShown = x;
+        numEl.innerHTML = fmt(x) + `<small>/ ${fmt(target)}</small>`; if (k < 1) goalRaf = requestAnimationFrame(step); };
+      goalRaf = requestAnimationFrame(step);
+    }
     function apply(state, animate) {
       const st = state.settings; window.__gst = st;
       drawRecap(state);
+      drawGoal(state);
       const F = FONTS[st.font] || FONTS.classic;
       document.body.style.setProperty('--fname', `'${F[0]}'`);
       document.body.style.setProperty('--fmoney', `'${F[1]}'`);
@@ -645,6 +685,7 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
         <div class="url"><input readonly value="${esc(overlayUrl)}" id="ourl"><button id="copy">Copy overlay URL</button></div>
         <div class="url" style="flex-wrap:wrap;align-items:center"><span class="hint" style="margin:0 6px 0 0">One player only (separate OBS source):</span>
           ${state.players.map((p, i) => `<button data-onlylink="${i + 1}">${esc(p.name || 'Player ' + (i + 1))}</button>`).join('')}</div>
+        <div class="url" style="align-items:center"><span class="hint" style="margin:0 6px 0 0">Road to the goal bar (separate OBS source):</span><button id="goallink">Copy goal bar link</button></div>
         ${CK ? '<div class="hint">You\'re controlling this board from a shared link.</div>' : `<div class="url"><button id="ctl">Copy control link</button><button id="ctlnew" title="Makes new links: old control link stops working, and the OBS overlay URL changes too">New links</button></div>
         <div class="hint">Send the <b>control link</b> to someone so they can run this board without logging in. <b>New links</b> cancels the old one (then re-copy the overlay URL into OBS).</div>`}
         <div class="hint">OBS: add a <b>Browser Source</b> with the overlay at 1920×1080, and add this panel as a <b>Custom Browser Dock</b> so both share the same storage.</div>
@@ -679,6 +720,13 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
             <select data-s="font">
               ${[['classic','Classic (Anton + Montserrat)'],['bebas','Bebas Neue'],['oswald','Oswald'],['archivo','Archivo Black'],['teko','Teko'],['barlow','Barlow Condensed'],['russo','Russo One'],['bungee','Bungee']].map(([v,l]) => `<option value="${v}" ${(st.font||'classic')===v?'selected':''}>${l}</option>`).join('')}
             </select></label>
+          <label>Goal amount (Road to …) <input type="number" data-s="goalAmount" value="${+st.goalAmount || 1000000}" min="1"></label>
+          <label>Goal counts
+            <select data-s="goalCounts"><option value="money" ${st.goalCounts !== 'winnings' ? 'selected' : ''}>Everyone's money added together</option><option value="winnings" ${st.goalCounts === 'winnings' ? 'selected' : ''}>Everyone's winnings (money minus their start)</option></select></label>
+          <label>Goal title <input data-s="goalTitle" value="${esc(st.goalTitle || '')}" placeholder="Road to $1,000,000"></label>
+          <label class="chk"><input type="checkbox" data-s="goalOnBoard" ${st.goalOnBoard ? 'checked' : ''}> Show total money (Road to the goal bar, bottom left)</label>
+          <label><span>Goal bar size: <span id="gsv">${Math.round((+st.goalScale || 1) * 100)}%</span></span>
+            <input type="range" min="0.5" max="1.5" step="0.05" value="${+st.goalScale || 1}" data-s="goalScale"></label>
           <label>Show on this overlay
             <select data-s="only">
               <option value="0" ${!+st.only ? 'selected' : ''}>Everyone</option>
@@ -781,6 +829,11 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
     if (b.id === 'undo') { const h = history.pop(); if (!h) return toast('Nothing to undo'); h.forEach(([m, s], i) => { logMoney(i, m - (+state.players[i].money || 0), 'undo'); state.players[i].money = m; state.players[i].start = s; }); save(); render(); return toast('Undone'); }
     if (b.id === 'resetAll') { snapshot(); state.players.forEach((p, i) => { const d = (+p.start || 0) - (+p.money || 0); p.money = +p.start || 0; logMoney(i, d, 'reset everyone to start'); }); save(); return toast('Back to starting values'); }
     if (b.id === 'hideRecap') { if (state.recap) state.recap.show = false; save(); render(); return toast('Recap hidden'); }
+    if (b.id === 'goallink') {
+      const link = overlayUrl + '&view=goal';
+      try { await navigator.clipboard.writeText(link); } catch (_) { prompt('Goal bar overlay link', link); }
+      return toast('Copied the goal bar link');
+    }
     if (b.dataset.onlylink) {
       const link = overlayUrl + '&only=' + b.dataset.onlylink;
       try { await navigator.clipboard.writeText(link); } catch (_) { prompt('Single-player overlay link', link); }
@@ -842,11 +895,13 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
       save();
     }
     if (pc && t.dataset.k === 'start') { state.players[+pc.dataset.i].start = Math.round(+t.value || 0); save(); }
+    if (t.dataset.s === 'goalScale') { state.settings.goalScale = +t.value; document.getElementById('gsv').textContent = Math.round(t.value * 100) + '%'; save(); }
     if (t.dataset.s === 'recapScale') { state.settings.recapScale = +t.value; document.getElementById('rcv').textContent = Math.round(t.value * 100) + '%'; save(); }
     if (t.dataset.s === 'edge') { state.settings.edge = +t.value; document.getElementById('edv').textContent = t.value + 'px'; save(); }
     if (t.dataset.s === 'subSize') { state.settings.subSize = +t.value; document.getElementById('ssv').textContent = t.value + 'px'; save(); }
     if (t.dataset.s === 'scale') { state.settings.scale = +t.value; document.getElementById('scv').textContent = Math.round(t.value * 100) + '%'; save(); }
-    if (['startLabel','title','subtitle'].includes(t.dataset.s)) { state.settings[t.dataset.s] = t.value; save(); }
+    if (['startLabel','title','subtitle','goalTitle'].includes(t.dataset.s)) { state.settings[t.dataset.s] = t.value; save(); }
+    if (t.dataset.s === 'goalAmount') { state.settings.goalAmount = +t.value || 1000000; save(); }
   });
 
   panel.addEventListener('change', async e => {
@@ -862,7 +917,7 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
       else pc.querySelector('[data-act=twitch]').click();
     }
     const s = t.dataset.s;
-    if (s && !['scale','subSize','edge','recapScale','startLabel','title','subtitle'].includes(s)) {
+    if (s && !['scale','subSize','edge','recapScale','goalTitle','goalAmount','goalScale','startLabel','title','subtitle'].includes(s)) {
       state.settings[s] = t.type === 'checkbox' ? t.checked : (t.type === 'number' ? +t.value : t.value);
       if (s === 'colorMode') state.settings.colorMoney = t.value !== 'off';
       save();
