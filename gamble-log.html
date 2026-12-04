@@ -49,7 +49,9 @@ td.num,th.num{text-align:right}
     <select id="day" aria-label="Day"></select>
     <button class="gold" id="csv">Download spreadsheet</button>
     <button id="up">Upload spreadsheet</button><input type="file" id="upfile" accept=".csv,text/csv" hidden>
-    <button id="del">Delete this day</button>
+    <button id="refresh" title="Reload the log now">↻ Refresh</button>
+    <button id="resetBoard" title="Everyone back to their starting money, recap hidden. The log stays saved.">Reset board</button>
+    <button id="del" title="Deletes this day's log (download it first if you want a copy)">Clear log</button>
   </div>
   <div class="box" id="recapbox"></div>
   <div class="cards" id="cards"></div>
@@ -216,9 +218,17 @@ td.num,th.num{text-align:right}
     }
     picked = days.sort().pop(); load(); alert('Restored.');
   });
+  $('refresh').addEventListener('click', () => load());
+  $('resetBoard').addEventListener('click', () => {
+    const g = gstate(); if (!g) return alert('Open the Gamble Board panel once in this browser first.');
+    if (!confirm('Reset the board? Everyone goes back to their starting money and the recap is hidden.\nThe session log stays saved.')) return;
+    g.players.forEach(p => { p.money = +p.start || 0; });
+    if (g.recap) g.recap.show = false;
+    pushBoard(g); drawRecapBox(); alert('Board reset. Ready for a new session.');
+  });
   $('del').addEventListener('click', async () => {
     if (!picked || !data.entries.length) return;
-    if (!confirm(`Delete the whole log for ${fmtDay(picked)}? This can't be undone.`)) return;
+    if (!confirm(`Clear the whole log for ${fmtDay(picked)}? This can't be undone, so download the spreadsheet first if you want a copy.`)) return;
     await fetch('/api/glog?day=' + picked, { method: 'DELETE' }); picked = null; load();
   });
   load();
