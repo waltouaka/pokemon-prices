@@ -17,14 +17,14 @@
   #slots { display:flex; gap:18px; }
   #stage { transition:opacity .35s ease; }
   /* end-of-stream recap card */
-  #recap { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; opacity:0; transition:opacity .35s ease; }
-  #recap.show { opacity:1; }
+  #recap { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; visibility:hidden; }
+  #recap.show { visibility:visible; }
   /* pop up / pop out, sized by the panel's Recap size slider */
   .rc { transform:scale(var(--rcs,1)); }
   #recap.pop .rc { animation:rcIn .55s cubic-bezier(.2,1.5,.35,1) both; }
-  #recap.out .rc { animation:rcOut .32s ease-in both; }
+  #recap.out .rc { animation:rcOut .38s cubic-bezier(.5,0,.75,0) forwards; }
   @keyframes rcIn { 0%{opacity:0;transform:scale(calc(var(--rcs,1) * .6))} 100%{opacity:1;transform:scale(var(--rcs,1))} }
-  @keyframes rcOut { from{opacity:1;transform:scale(var(--rcs,1))} to{opacity:0;transform:scale(calc(var(--rcs,1) * .7))} }
+  @keyframes rcOut { 0%{opacity:1;transform:scale(var(--rcs,1))} 25%{opacity:1;transform:scale(calc(var(--rcs,1) * 1.04))} 100%{opacity:0;transform:scale(calc(var(--rcs,1) * .55))} }
   body.panel #recap { display:none; }
   .rc { width:920px; background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%),#212121; border-radius:24px; padding:28px 32px; box-shadow:0 24px 60px rgba(0,0,0,.6); color:#fff; font-family:var(--fmoney,'Montserrat'),sans-serif; }
   .rc-top { display:flex; align-items:baseline; justify-content:space-between; gap:18px; margin-bottom:18px; }
@@ -403,7 +403,8 @@ body.panel .mini.down::after{color:var(--muted)}
     function drawRecap(state) {
       const R = state.recap, on = !!(R && R.show);
       if (!on) {
-        if (recapShown) { recapShown = false; recapEl.classList.remove('pop'); recapEl.classList.add('out'); clearTimeout(recapOutT); recapOutT = setTimeout(() => recapEl.classList.remove('show', 'out'), 380); }
+        // pop out: the card stays visible while it shrinks away, then the layer hides (no snap-back flash)
+        if (recapShown) { recapShown = false; recapEl.classList.remove('pop'); void recapEl.offsetWidth; recapEl.classList.add('out'); clearTimeout(recapOutT); recapOutT = setTimeout(() => { recapEl.classList.remove('show', 'out'); recapJson = ''; }, 420); }
         return;
       }
       const j = JSON.stringify(R);
