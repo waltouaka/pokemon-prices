@@ -28,20 +28,20 @@
   body.panel #recap { display:none; }
   .rc { width:920px; background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%),#212121; border-radius:24px; padding:28px 32px; box-shadow:0 24px 60px rgba(0,0,0,.6); color:#fff; font-family:var(--fmoney,'Montserrat'),sans-serif; }
   .rc-top { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:18px; }
-  .rc-top h2 { margin:0; font-family:var(--fname,'Anton'),Impact,sans-serif; font-weight:400; font-size:52px; letter-spacing:1px; line-height:1; }
-  .rc-top span { color:#b5b5b5; font-weight:800; font-size:20px; letter-spacing:.06em; text-transform:uppercase; }
+  .rc-top h2 { margin:0; font-family:var(--fname,'Anton'),Impact,sans-serif; font-weight:400; font-size:60px; letter-spacing:1px; line-height:1; }
+  .rc-top span { color:#cfcfcf; font-weight:900; font-size:26px; letter-spacing:.04em; text-transform:uppercase; }
   .rc-hi { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:16px; }
-  .rc-hi div { background:rgba(255,255,255,.05); border-radius:14px; padding:12px 14px; }
-  .rc-hi small { display:block; color:#b5b5b5; font-weight:900; font-size:16px; letter-spacing:.08em; text-transform:uppercase; }
-  .rc-hi b { display:block; font-size:34px; font-weight:900; margin-top:6px; line-height:1.05; }
-  .rc-hi i { display:block; font-style:normal; color:#e0e0e0; font-weight:800; font-size:17px; margin-top:4px; }
-  .rc-row { display:grid; grid-template-columns:66px minmax(0,1fr) 170px 160px 160px; align-items:center; gap:14px; padding:9px 0; border-top:1px solid rgba(255,255,255,.08); }
-  .rc-row.head { border-top:0; padding:0 0 4px; color:#a8a8a8; font-weight:900; font-size:14px; letter-spacing:.08em; text-transform:uppercase; }
-  .rc-pfp { width:58px; height:58px; border-radius:50%; overflow:hidden; border:3px solid #fff; display:grid; place-items:center; background:#2c2c2c; font-family:var(--fname,'Anton'),sans-serif; font-size:24px; }
+  .rc-hi div { background:rgba(255,255,255,.06); border-radius:14px; padding:14px 16px; min-width:0; }
+  .rc-hi small { display:block; color:#d0d0d0; font-weight:900; font-size:21px; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
+  .rc-hi b { display:block; font-size:44px; font-weight:900; margin-top:6px; line-height:1.05; white-space:nowrap; }
+  .rc-hi i { display:block; font-style:normal; color:#f0f0f0; font-weight:800; font-size:22px; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .rc-row { display:grid; grid-template-columns:72px minmax(0,1fr) 280px 230px; align-items:center; gap:14px; padding:10px 0; border-top:1px solid rgba(255,255,255,.1); }
+  .rc-row.head { border-top:0; padding:0 0 4px; color:#c4c4c4; font-weight:900; font-size:20px; letter-spacing:.04em; text-transform:uppercase; }
+  .rc-pfp { width:64px; height:64px; border-radius:50%; overflow:hidden; border:3px solid #fff; display:grid; place-items:center; background:#2c2c2c; font-family:var(--fname,'Anton'),sans-serif; font-size:24px; }
   .rc-pfp img { width:100%; height:100%; object-fit:cover; }
-  .rc-nm { font-family:var(--fname,'Anton'),Impact,sans-serif; font-size:32px; letter-spacing:.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:uppercase; }
-  .rc-net { font-size:38px; font-weight:900; text-align:right; }
-  .rc-sm { font-size:22px; font-weight:900; text-align:right; color:#ececec; }
+  .rc-nm { font-family:var(--fname,'Anton'),Impact,sans-serif; font-size:42px; letter-spacing:.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:uppercase; }
+  .rc-net { font-size:50px; font-weight:900; text-align:right; white-space:nowrap; }
+  .rc-sm { font-size:34px; font-weight:900; text-align:right; color:#f0f0f0; white-space:nowrap; }
   .rc .up { color:#4ade80; } .rc .down { color:#f87171; }
   #stage.hide { opacity:0; }
   /* layouts: side by side (default), stacked, stacked together (one joined block), 2 x 2 */
@@ -416,15 +416,20 @@ body.panel .mini.down::after{color:var(--muted)}
       recapEl.innerHTML = `<div class="rc">
         <div class="rc-top"><h2>${esc(R.title || 'SESSION RECAP')}</h2><span>${esc(R.date || '')}</span></div>
         <div class="rc-hi">
-          <div><small>MVP</small><b class="${(hi.mvp?.v || 0) >= 0 ? 'up' : 'down'}">${hi.mvp ? sg(hi.mvp.v) : '–'}</b><i>${esc(hi.mvp?.p || '')}</i></div>
-          <div><small>Biggest win</small><b class="up">${hi.win ? sg(hi.win.v) : '–'}</b><i>${esc(hi.win ? hi.win.p + ' · ' + hi.win.g : '')}</i></div>
-          <div><small>Biggest loss</small><b class="down">${hi.loss ? sg(hi.loss.v) : '–'}</b><i>${esc(hi.loss ? hi.loss.p + ' · ' + hi.loss.g : '')}</i></div>
+          <div><small>MVP</small><b class="${hi.mvp ? 'up' : ''}">${hi.mvp ? sg(hi.mvp.v) : '–'}</b><i>${hi.mvp ? esc(hi.mvp.p) : 'nobody finished up'}</i></div>
+          <div><small>Biggest win</small><b class="${hi.win ? 'up' : ''}">${hi.win ? sg(hi.win.v) : '–'}</b><i>${esc(hi.win ? hi.win.p + ' · ' + hi.win.g : '')}</i></div>
+          <div><small>Biggest loss</small><b class="${hi.loss ? 'down' : ''}">${hi.loss ? sg(hi.loss.v) : '–'}</b><i>${esc(hi.loss ? hi.loss.p + ' · ' + hi.loss.g : '')}</i></div>
           <div><small>${R.wagered ? 'Wagered' : 'Hands / spins'}</small><b>${R.wagered ? m(R.wagered) : (R.plays || 0)}</b><i>${R.wagered ? 'tracked bets' : 'wins + losses'}</i></div>
         </div>
-        <div class="rc-row head"><span></span><span>Player</span><span style="text-align:right">Net</span><span style="text-align:right">Biggest win</span><span style="text-align:right">Ended with</span></div>
-        ${(R.rows || []).map((r, i) => `<div class="rc-row"><span class="rc-pfp">${pfpOf(r.p)}</span><span class="rc-nm">${esc(r.p)}</span><span class="rc-net ${r.net > 0 ? 'up' : r.net < 0 ? 'down' : ''}" data-count="${r.net}" data-sign="1">${sg(r.net)}</span><span class="rc-sm">${r.win ? sg(r.win) : '–'}</span><span class="rc-sm">${m(r.end)}</span></div>`).join('')}
+        <div class="rc-row head"><span></span><span>Player</span><span style="text-align:right">Net</span><span style="text-align:right">Ended with</span></div>
+        ${(R.rows || []).map((r, i) => `<div class="rc-row"><span class="rc-pfp">${pfpOf(r.p)}</span><span class="rc-nm">${esc(r.p)}</span><span class="rc-net ${r.net > 0 ? 'up' : r.net < 0 ? 'down' : ''}" data-count="${r.net}" data-sign="1">${sg(r.net)}</span><span class="rc-sm">${m(r.end)}</span></div>`).join('')}
       </div>`;
       recapEl.classList.add('show');
+      const fitText = () => recapEl.querySelectorAll('.rc-net, .rc-sm, .rc-hi b, .rc-hi small, .rc-nm, .rc-top h2').forEach(el => {
+        el.style.fontSize = ''; let px = parseFloat(getComputedStyle(el).fontSize), n = 0;
+        while (el.scrollWidth > el.clientWidth + 1 && px > 12 && n++ < 40) { px -= 1.5; el.style.fontSize = px + 'px'; }
+      });
+      fitText(); if (document.fonts) document.fonts.ready.then(fitText);
       if (fresh) {
         recapEl.classList.remove('pop'); void recapEl.offsetWidth; recapEl.classList.add('pop');
       }

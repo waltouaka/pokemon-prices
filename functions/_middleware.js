@@ -365,7 +365,7 @@ async function glogPut(request, url, env) {
     t: +e.t || Date.now(), p: str(e.p, 40), d: Math.round((+e.d || 0) * 100) / 100, b: Math.round((+e.b || 0) * 100) / 100, g: str(e.g, 24), h: str(e.h, 140), w: Math.max(0, Math.round((+e.w || 0) * 100) / 100), by: viaLink && !admin ? 'helper' : 'you' }));
   if (!entries.length) return json({ ok: true });
   const key = 'glog:' + day;
-  const cur = (await env.IMAGES.get(key, 'json')) || [];
+  const cur = body.replace && admin ? [] : ((await env.IMAGES.get(key, 'json')) || []);
   await env.IMAGES.put(key, JSON.stringify(cur.concat(entries).slice(-10000)));
   const days = (await env.IMAGES.get('glog:days', 'json')) || [];
   if (!days.includes(day)) { days.push(day); days.sort(); await env.IMAGES.put('glog:days', JSON.stringify(days.slice(-400))); }

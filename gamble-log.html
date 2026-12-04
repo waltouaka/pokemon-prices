@@ -48,6 +48,7 @@ td.num,th.num{text-align:right}
     <span class="live"><i></i>updates live</span>
     <select id="day" aria-label="Day"></select>
     <button class="gold" id="csv">Download spreadsheet</button>
+    <button id="up">Upload spreadsheet</button><input type="file" id="upfile" accept=".csv,text/csv" hidden>
     <button id="del">Delete this day</button>
   </div>
   <div class="box" id="recapbox"></div>
@@ -125,7 +126,7 @@ td.num,th.num{text-align:right}
     }).sort((a, b) => b.net - a.net);
     const bigW = plays.filter(e => e.d > 0).sort((a, b) => b.d - a.d)[0], bigL = plays.filter(e => e.d < 0).sort((a, b) => a.d - b.d)[0];
     return { rows, plays: plays.length, wagered: rows.reduce((a, r) => a + r.wagered, 0),
-      hi: { mvp: rows[0] ? { p: rows[0].p, v: rows[0].net } : null, win: bigW ? { p: bigW.p, v: bigW.d, g: bigW.g } : null, loss: bigL ? { p: bigL.p, v: bigL.d, g: bigL.g } : null } };
+      hi: { mvp: rows[0] && rows[0].net > 0 ? { p: rows[0].p, v: rows[0].net } : null, win: bigW ? { p: bigW.p, v: bigW.d, g: bigW.g } : null, loss: bigL ? { p: bigL.p, v: bigL.d, g: bigL.g } : null } };
   }
   function drawRecapBox() {
     if (!data.entries.length) { $('recapbox').innerHTML = ''; return; }
@@ -134,7 +135,7 @@ td.num,th.num{text-align:right}
     $('recapbox').innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px"><h2 style="margin:0 auto 0 0">Recap</h2>
         <button class="gold" id="showRecap">${showing ? 'Update recap on stream' : 'Show recap on stream'}</button>${showing ? '<button id="hideRecap">Hide recap</button>' : ''}</div>
       <div class="cards" style="margin:0 0 12px">
-        <div class="card"><div class="sub">MVP</div><div class="net ${cls(h.mvp?.v || 0)}">${h.mvp ? signed(h.mvp.v) : '–'}</div><div class="sub">${esc(h.mvp?.p || '')}</div></div>
+        <div class="card"><div class="sub">MVP (biggest winner)</div><div class="net ${cls(h.mvp?.v || 0)}">${h.mvp ? signed(h.mvp.v) : '–'}</div><div class="sub">${h.mvp ? esc(h.mvp.p) : 'nobody finished up'}</div></div>
         <div class="card"><div class="sub">Biggest win</div><div class="net up">${h.win ? signed(h.win.v) : '–'}</div><div class="sub">${h.win ? esc(h.win.p + ' · ' + h.win.g) : ''}</div></div>
         <div class="card"><div class="sub">Biggest loss</div><div class="net down">${h.loss ? signed(h.loss.v) : '–'}</div><div class="sub">${h.loss ? esc(h.loss.p + ' · ' + h.loss.g) : ''}</div></div>
         <div class="card"><div class="sub">${S.wagered ? 'Wagered (tracked bets)' : 'Wins + losses'}</div><div class="net even">${S.wagered ? money(S.wagered) : S.plays}</div><div class="sub">${S.wagered ? S.plays + ' wins + losses' : 'enter bets in Baccarat to track wagers'}</div></div>
@@ -168,11 +169,52 @@ td.num,th.num{text-align:right}
   $('csv').addEventListener('click', () => {
     if (!data.entries.length) return;
     const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const lines = [['Date', 'Time', 'Player', 'Game', 'Change', 'Balance', 'What happened', 'By'].map(q).join(',')]
-      .concat(data.entries.map(e => [picked, new Date(e.t).toLocaleTimeString(), e.p, e.g, e.d, e.b, e.h, e.by || ''].map(q).join(',')));
+    const lines = [['Date', 'Time', 'Player', 'Game', 'Change', 'Balance', 'What happened', 'Wagered', 'By'].map(q).join(',')]
+      .concat(data.entries.map(e => [picked, new Date(e.t).toLocaleTimeString('en-US', { hour12: false }), e.p, e.g, e.d, e.b, e.h, e.w || 0, e.by || ''].map(q).join(',')));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' }));
     a.download = `gamble-log-${picked}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+  // restore from a downloaded spreadsheet (.csv). Its days replace what's stored for those days (no duplicates).
+  function parseCSV(text) {
+    const rows = []; let row = [], cell = '', q = false;
+    text = text.replace(/^﻿/, '');
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+      else if (c === '"') q = true; else if (c === ',') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+      else cell += c;
+    }
+    if (cell || row.length) { row.push(cell); rows.push(row); }
+    return rows.filter(r => r.some(x => x.trim()));
+  }
+  $('up').addEventListener('click', () => $('upfile').click());
+  $('upfile').addEventListener('change', async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const rows = parseCSV(await f.text());
+    const head = (rows.shift() || []).map(h => h.trim().toLowerCase());
+    const col = n => head.indexOf(n);
+    const need = ['date', 'player', 'change', 'balance'];
+    if (need.some(n => col(n) < 0)) return alert('That doesn\'t look like a spreadsheet downloaded from this page (it needs Date, Player, Change and Balance columns).');
+    const byDay = {};
+    rows.forEach((r, i) => {
+      const day = (r[col('date')] || '').trim(); if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+      const tm = col('time') >= 0 ? r[col('time')] : '';
+      let t = Date.parse(day + ' ' + tm); if (isNaN(t)) t = Date.parse(day + 'T12:00:00') + i * 1000;
+      (byDay[day] = byDay[day] || []).push({ t, p: r[col('player')] || '', d: +String(r[col('change')]).replace(/[^0-9.\-]/g, '') || 0, b: +String(r[col('balance')]).replace(/[^0-9.\-]/g, '') || 0,
+        g: col('game') >= 0 ? r[col('game')] : 'Other', h: col('what happened') >= 0 ? r[col('what happened')] : 'restored', w: col('wagered') >= 0 ? +r[col('wagered')] || 0 : 0 });
+    });
+    const days = Object.keys(byDay); if (!days.length) return alert('No rows with a date found.');
+    if (!confirm(`Restore ${rows.length} rows for ${days.map(fmtDay).join(', ')}? This replaces what's stored for ${days.length === 1 ? 'that day' : 'those days'}.`)) return;
+    for (const day of days) {
+      const list = byDay[day].sort((a, b) => a.t - b.t);
+      for (let i = 0; i < list.length; i += 200) {
+        const r = await fetch('/api/glog', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ day, entries: list.slice(i, i + 200), replace: i === 0 }) });
+        if (!r.ok) return alert('Upload failed — try again.');
+      }
+    }
+    picked = days.sort().pop(); load(); alert('Restored.');
   });
   $('del').addEventListener('click', async () => {
     if (!picked || !data.entries.length) return;
