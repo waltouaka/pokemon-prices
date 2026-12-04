@@ -17,25 +17,31 @@
   #slots { display:flex; gap:18px; }
   #stage { transition:opacity .35s ease; }
   /* end-of-stream recap card */
-  #recap { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; opacity:0; transform:scale(.96); transition:opacity .45s ease, transform .45s cubic-bezier(.2,1.2,.4,1); }
-  #recap.show { opacity:1; transform:none; }
+  #recap { position:fixed; inset:0; display:grid; place-items:center; pointer-events:none; opacity:0; transition:opacity .35s ease; }
+  #recap.show { opacity:1; }
+  /* pop up / pop out, sized by the panel's Recap size slider */
+  .rc { transform:scale(var(--rcs,1)); }
+  #recap.pop .rc { animation:rcIn .55s cubic-bezier(.2,1.5,.35,1) both; }
+  #recap.out .rc { animation:rcOut .32s ease-in both; }
+  @keyframes rcIn { 0%{opacity:0;transform:scale(calc(var(--rcs,1) * .6))} 100%{opacity:1;transform:scale(var(--rcs,1))} }
+  @keyframes rcOut { from{opacity:1;transform:scale(var(--rcs,1))} to{opacity:0;transform:scale(calc(var(--rcs,1) * .7))} }
   body.panel #recap { display:none; }
-  .rc { width:1080px; background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%),#212121; border-radius:28px; padding:40px 46px; box-shadow:0 24px 60px rgba(0,0,0,.6); color:#fff; font-family:var(--fmoney,'Montserrat'),sans-serif; }
-  .rc-top { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:26px; }
-  .rc-top h2 { margin:0; font-family:var(--fname,'Anton'),Impact,sans-serif; font-weight:400; font-size:58px; letter-spacing:1px; line-height:1; }
-  .rc-top span { color:#9a9a9a; font-weight:800; font-size:20px; letter-spacing:.06em; text-transform:uppercase; }
-  .rc-hi { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-bottom:24px; }
-  .rc-hi div { background:rgba(255,255,255,.05); border-radius:18px; padding:16px 18px; }
-  .rc-hi small { display:block; color:#9a9a9a; font-weight:900; font-size:14px; letter-spacing:.08em; text-transform:uppercase; }
+  .rc { width:920px; background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,0) 40%),#212121; border-radius:24px; padding:28px 32px; box-shadow:0 24px 60px rgba(0,0,0,.6); color:#fff; font-family:var(--fmoney,'Montserrat'),sans-serif; }
+  .rc-top { display:flex; align-items:baseline; justify-content:space-between; margin-bottom:18px; }
+  .rc-top h2 { margin:0; font-family:var(--fname,'Anton'),Impact,sans-serif; font-weight:400; font-size:52px; letter-spacing:1px; line-height:1; }
+  .rc-top span { color:#b5b5b5; font-weight:800; font-size:20px; letter-spacing:.06em; text-transform:uppercase; }
+  .rc-hi { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:16px; }
+  .rc-hi div { background:rgba(255,255,255,.05); border-radius:14px; padding:12px 14px; }
+  .rc-hi small { display:block; color:#b5b5b5; font-weight:900; font-size:16px; letter-spacing:.08em; text-transform:uppercase; }
   .rc-hi b { display:block; font-size:34px; font-weight:900; margin-top:6px; line-height:1.05; }
-  .rc-hi i { display:block; font-style:normal; color:#cfcfcf; font-weight:800; font-size:15px; margin-top:4px; }
-  .rc-row { display:grid; grid-template-columns:76px minmax(0,1fr) 200px 190px 190px; align-items:center; gap:16px; padding:12px 0; border-top:1px solid rgba(255,255,255,.08); }
-  .rc-row.head { border-top:0; padding:0 0 4px; color:#8a8a8a; font-weight:900; font-size:13px; letter-spacing:.08em; text-transform:uppercase; }
-  .rc-pfp { width:64px; height:64px; border-radius:50%; overflow:hidden; border:3px solid #fff; display:grid; place-items:center; background:#2c2c2c; font-family:var(--fname,'Anton'),sans-serif; font-size:24px; }
+  .rc-hi i { display:block; font-style:normal; color:#e0e0e0; font-weight:800; font-size:17px; margin-top:4px; }
+  .rc-row { display:grid; grid-template-columns:66px minmax(0,1fr) 170px 160px 160px; align-items:center; gap:14px; padding:9px 0; border-top:1px solid rgba(255,255,255,.08); }
+  .rc-row.head { border-top:0; padding:0 0 4px; color:#a8a8a8; font-weight:900; font-size:14px; letter-spacing:.08em; text-transform:uppercase; }
+  .rc-pfp { width:58px; height:58px; border-radius:50%; overflow:hidden; border:3px solid #fff; display:grid; place-items:center; background:#2c2c2c; font-family:var(--fname,'Anton'),sans-serif; font-size:24px; }
   .rc-pfp img { width:100%; height:100%; object-fit:cover; }
   .rc-nm { font-family:var(--fname,'Anton'),Impact,sans-serif; font-size:32px; letter-spacing:.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-transform:uppercase; }
   .rc-net { font-size:38px; font-weight:900; text-align:right; }
-  .rc-sm { font-size:20px; font-weight:800; text-align:right; color:#d4d4d4; }
+  .rc-sm { font-size:22px; font-weight:900; text-align:right; color:#ececec; }
   .rc .up { color:#4ade80; } .rc .down { color:#f87171; }
   #stage.hide { opacity:0; }
   /* layouts: side by side (default), stacked, stacked together (one joined block), 2 x 2 */
@@ -233,7 +239,7 @@ body.panel .mini.down::after{color:var(--muted)}
     settings: {
       scale:1, sort:false,
       anchor:'top-center', startPos:'off', showNet:true, startLabel:'Start',
-      game:'Baccarat', currency:'$', bigWin:5000, coins:true, font:'classic', layout:'row', subSize:14, edge:0, colorMoney:true, colorMode:'simple',
+      game:'Baccarat', currency:'$', bigWin:5000, coins:true, font:'classic', layout:'row', subSize:14, edge:0, recapScale:0.85, colorMoney:true, colorMode:'simple',
     },
   };
 
@@ -391,10 +397,17 @@ body.panel .mini.down::after{color:var(--muted)}
     if (document.fonts) { document.fonts.ready.then(refitAll); document.fonts.addEventListener('loadingdone', refitAll); }
     window.addEventListener('resize', refitAll);
     const recapEl = document.getElementById('recap');
+    let recapJson = '', recapShown = false, recapOutT = 0;
     function drawRecap(state) {
-      const R = state.recap;
-      recapEl.classList.toggle('show', !!(R && R.show));
-      if (!R || !R.show) return;
+      const R = state.recap, on = !!(R && R.show);
+      if (!on) {
+        if (recapShown) { recapShown = false; recapEl.classList.remove('pop'); recapEl.classList.add('out'); clearTimeout(recapOutT); recapOutT = setTimeout(() => recapEl.classList.remove('show', 'out'), 380); }
+        return;
+      }
+      const j = JSON.stringify(R);
+      if (recapShown && j === recapJson) return;   // nothing new: don't restart the animation
+      const fresh = !recapShown; recapJson = j; recapShown = true;
+      clearTimeout(recapOutT); recapEl.classList.remove('out');
       const cur = state.settings.currency || '$';
       const m = v => (v < 0 ? '−' : '') + cur + Math.abs(Math.round(v)).toLocaleString('en-US');
       const sg = v => (v > 0 ? '+' : v < 0 ? '−' : '') + cur + Math.abs(Math.round(v)).toLocaleString('en-US');
@@ -409,8 +422,12 @@ body.panel .mini.down::after{color:var(--muted)}
           <div><small>${R.wagered ? 'Wagered' : 'Hands / spins'}</small><b>${R.wagered ? m(R.wagered) : (R.plays || 0)}</b><i>${R.wagered ? 'tracked bets' : 'wins + losses'}</i></div>
         </div>
         <div class="rc-row head"><span></span><span>Player</span><span style="text-align:right">Net</span><span style="text-align:right">Biggest win</span><span style="text-align:right">Ended with</span></div>
-        ${(R.rows || []).map(r => `<div class="rc-row"><span class="rc-pfp">${pfpOf(r.p)}</span><span class="rc-nm">${esc(r.p)}</span><span class="rc-net ${r.net > 0 ? 'up' : r.net < 0 ? 'down' : ''}">${sg(r.net)}</span><span class="rc-sm">${r.win ? sg(r.win) : '–'}</span><span class="rc-sm">${m(r.end)}</span></div>`).join('')}
+        ${(R.rows || []).map((r, i) => `<div class="rc-row"><span class="rc-pfp">${pfpOf(r.p)}</span><span class="rc-nm">${esc(r.p)}</span><span class="rc-net ${r.net > 0 ? 'up' : r.net < 0 ? 'down' : ''}" data-count="${r.net}" data-sign="1">${sg(r.net)}</span><span class="rc-sm">${r.win ? sg(r.win) : '–'}</span><span class="rc-sm">${m(r.end)}</span></div>`).join('')}
       </div>`;
+      recapEl.classList.add('show');
+      if (fresh) {
+        recapEl.classList.remove('pop'); void recapEl.offsetWidth; recapEl.classList.add('pop');
+      }
     }
     function apply(state, animate) {
       const st = state.settings; window.__gst = st;
@@ -419,6 +436,7 @@ body.panel .mini.down::after{color:var(--muted)}
       document.body.style.setProperty('--fname', `'${F[0]}'`);
       document.body.style.setProperty('--fmoney', `'${F[1]}'`);
       document.body.style.setProperty('--wmoney', F[2]);
+      document.body.style.setProperty('--rcs', +st.recapScale || 0.85);
       document.body.style.setProperty('--edge', (+st.edge || 0) + 'px');
       document.body.style.setProperty('--subsize', (+st.subSize || 14) + 'px');
       const slotsEl = document.getElementById('slots');
@@ -629,6 +647,8 @@ body.panel .mini.down::after{color:var(--muted)}
             <select data-s="anchor">
               ${['top-left','top-center','top-right','center-left','center','center-right','bottom-left','bottom-center','bottom-right'].map(v => `<option value="${v}" ${st.anchor===v?'selected':''}>${v.replace('-', ' ')}</option>`).join('')}
             </select></label>
+          <label><span>Recap size: <span id="rcv">${Math.round((+st.recapScale || 0.85) * 100)}%</span></span>
+            <input type="range" min="0.5" max="1.3" step="0.05" value="${+st.recapScale || 0.85}" data-s="recapScale"></label>
           <label><span>Distance from the edge: <span id="edv">${+st.edge || 0}px</span></span>
             <input type="range" min="0" max="120" step="2" value="${+st.edge || 0}" data-s="edge"></label>
           <label><span>Size: <span id="scv">${Math.round(st.scale*100)}%</span></span>
@@ -788,6 +808,7 @@ body.panel .mini.down::after{color:var(--muted)}
       save();
     }
     if (pc && t.dataset.k === 'start') { state.players[+pc.dataset.i].start = Math.round(+t.value || 0); save(); }
+    if (t.dataset.s === 'recapScale') { state.settings.recapScale = +t.value; document.getElementById('rcv').textContent = Math.round(t.value * 100) + '%'; save(); }
     if (t.dataset.s === 'edge') { state.settings.edge = +t.value; document.getElementById('edv').textContent = t.value + 'px'; save(); }
     if (t.dataset.s === 'subSize') { state.settings.subSize = +t.value; document.getElementById('ssv').textContent = t.value + 'px'; save(); }
     if (t.dataset.s === 'scale') { state.settings.scale = +t.value; document.getElementById('scv').textContent = Math.round(t.value * 100) + '%'; save(); }
@@ -807,7 +828,7 @@ body.panel .mini.down::after{color:var(--muted)}
       else pc.querySelector('[data-act=twitch]').click();
     }
     const s = t.dataset.s;
-    if (s && !['scale','subSize','edge','startLabel','title','subtitle'].includes(s)) {
+    if (s && !['scale','subSize','edge','recapScale','startLabel','title','subtitle'].includes(s)) {
       state.settings[s] = t.type === 'checkbox' ? t.checked : (t.type === 'number' ? +t.value : t.value);
       if (s === 'colorMode') state.settings.colorMoney = t.value !== 'off';
       save();
