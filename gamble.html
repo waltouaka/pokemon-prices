@@ -336,8 +336,10 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
       const f = fmt(v, cur);
       s.money.innerHTML = `${f.sign}<span class="cur">${esc(f.cur)}</span>${f.num}`;
     };
-    const BASE_PX = 60;
+    // money is 60px; only when the + / − line is set above 30px does the money give up that room so everything still fits the card
+    const basePx = () => { const sub = +((window.__gst || {}).subSize) || 14; return sub > 30 ? Math.max(44, 90 - sub) : 60; };
     function fitMoney(s, values) {
+      const BASE_PX = basePx();
       // size the number so the widest value it will show fits the card
       s.money.style.fontSize = BASE_PX + 'px';
       const avail = s.info.clientWidth - 12;   // room for the text shadow / wide fonts
@@ -417,8 +419,11 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
       const avail = s.info.clientWidth - 6, base = +st.subSize || 14;
       let px = base;
       while (s.sub.scrollWidth > avail && px > Math.max(10, base * 0.75)) { px -= 1; s.sub.style.fontSize = px + 'px'; }
+      // never taller than the card: a big + / − line shrinks until name + money + line all fit
+      const roomH = s.el.clientHeight - 8, tooTall = () => roomH > 0 && s.info.scrollHeight > roomH;
+      while (tooTall() && px > 10) { px -= 1; s.sub.style.fontSize = px + 'px'; }
       if (s.sub.scrollWidth > avail && st.showNet) { s.sub.classList.add('nostart'); s.sub.style.fontSize = ''; px = base;
-        while (s.sub.scrollWidth > avail && px > 9) { px -= 1; s.sub.style.fontSize = px + 'px'; } }
+        while ((s.sub.scrollWidth > avail || tooTall()) && px > 9) { px -= 1; s.sub.style.fontSize = px + 'px'; } }
     }
     let lastFont = null;
     // re-fit every number once web fonts finish loading (OBS loads the page before the font arrives) and when the size changes
@@ -497,6 +502,7 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
       document.body.style.setProperty('--rcs', +st.recapScale || 0.85);
       document.body.style.setProperty('--edge', (+st.edge || 0) + 'px');
       document.body.style.setProperty('--subsize', (+st.subSize || 14) + 'px');
+      if (window.__lastSub !== st.subSize) { const first = window.__lastSub === undefined; window.__lastSub = st.subSize; if (!first) setTimeout(() => refitAll(), 0); }
       const slotsEl = document.getElementById('slots');
       slotsEl.className = { stack: 'l-stack', joined: 'l-joined', grid: 'l-grid', joinrow: 'l-joinrow', corners: 'l-corners' }[st.layout] || '';
       if (lastFont !== null && lastFont !== st.font + st.layout) {
@@ -699,7 +705,7 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
               ${[['off','Hidden: just show + / − money'],['below','Show start under the money'],['above','Show start above the name']].map(([v,l]) => `<option value="${v}" ${st.startPos===v?'selected':''}>${l}</option>`).join('')}
             </select></label>
           <label><span>Start / up-down text size: <span id="ssv">${st.subSize || 14}px</span></span>
-            <input type="range" min="10" max="30" step="1" value="${st.subSize || 14}" data-s="subSize"></label>
+            <input type="range" min="10" max="44" step="1" value="${st.subSize || 14}" data-s="subSize"></label>
           <label>Starting value label <input data-s="startLabel" value="${esc(st.startLabel)}" maxlength="12" placeholder="Start / Buy-in"></label>
           <label class="chk"><input type="checkbox" data-s="showNet" ${st.showNet?'checked':''}> Show up/down from start (+ / −)</label>
           <label>Money color
