@@ -288,7 +288,8 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
   try { bc = new BroadcastChannel(CHANNEL); } catch (e) {}
   // live updates from anywhere (panel in Chrome, overlay in OBS): the panel publishes to the relay, the overlay listens with ?k=
   const RK = (new URLSearchParams(location.search).get('k') || '').replace(/[^a-z0-9]/gi, '');
-  const ONLY_URL = +(new URLSearchParams(location.search).get('only') || 0);   // 1-4: this OBS source shows just that player
+  const parseOnly = v => String(v || '').split(',').map(Number).filter(n => n >= 1 && n <= 4);   // '2' or '2,4'
+  const ONLY_URL = parseOnly(new URLSearchParams(location.search).get('only'));   // this OBS source shows just these players
   const GOAL_URL = new URLSearchParams(location.search).get('view') === 'goal';   // this OBS source shows just the Road to $1M bar
   if (GOAL_URL) document.body.classList.add('goal-only');
   let PKEY = localStorage.getItem(KEY + '.relay');
@@ -565,11 +566,11 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
         }
         s.target = v;
         s.el.classList.toggle('busted', v <= 0);
-        const only = ONLY_URL || +st.only || 0;
-        s.el.style.display = only && only - 1 !== i ? 'none' : '';
+        const only = ONLY_URL.length ? ONLY_URL : parseOnly(st.only);
+        s.el.style.display = only.length && !only.includes(i + 1) ? 'none' : '';
       });
 
-      if (st.sort && st.layout !== 'corners' && !(ONLY_URL || +st.only)) {
+      if (st.sort && st.layout !== 'corners' && !(ONLY_URL.length || parseOnly(st.only).length)) {
         if (animate) flipOrder(order); else order.forEach((idx, pos) => { slots[idx].el.style.order = pos; });
       } else {
         slots.forEach((s, i) => { s.el.style.order = i; });
@@ -735,8 +736,10 @@ body.overlay, body.overlay * { -webkit-user-select:none; user-select:none; }
             <input type="range" min="0.5" max="1.5" step="0.05" value="${+st.goalScale || 1}" data-s="goalScale"></label>
           <label>Show on this overlay
             <select data-s="only">
-              <option value="0" ${!+st.only ? 'selected' : ''}>Everyone</option>
-              ${state.players.map((p, i) => `<option value="${i + 1}" ${+st.only === i + 1 ? 'selected' : ''}>Just ${esc(p.name || 'Player ' + (i + 1))}</option>`).join('')}
+              <option value="0" ${!parseOnly(st.only).length ? 'selected' : ''}>Everyone</option>
+              ${state.players.map((p, i) => `<option value="${i + 1}" ${String(st.only) === String(i + 1) ? 'selected' : ''}>Just ${esc(p.name || 'Player ' + (i + 1))}</option>`).join('')}
+              ${[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]].map(([a, b]) => { const v = (a + 1) + ',' + (b + 1), nm = j => esc(state.players[j].name || 'Player ' + (j + 1));
+                return `<option value="${v}" ${String(st.only) === v ? 'selected' : ''}>${nm(a)} + ${nm(b)}</option>`; }).join('')}
             </select></label>
           <label>Layout
             <select data-s="layout">
